@@ -187,6 +187,9 @@ func TestRawMessageCannotSpoofFrom(t *testing.T) {
 		"bare LF ends headers early": {"From: hi@example.com\n\nFrom: ceo@bank.com\r\n", 400},
 		"bare CR":                    {"From: hi@example.com\rFrom: ceo@bank.com\r\n", 400},
 		"Resent-From":                {"From: hi@example.com\r\nResent-From: ceo@bank.com\r\n", 400},
+		"NUL in header":              {"From: hi@example.com\r\nX-A: a\x00b\r\n", 400},
+		"overlong header line":       {"From: hi@example.com\r\nX-A: " + strings.Repeat("a", 999) + "\r\n", 400},
+		"tab folding ok":             {"From: hi@example.com\r\nSubject: a\r\n\tb\r\n", 200},
 	} {
 		if c, b := send(h, "a", raw(tc.hdrs)); c != tc.code {
 			t.Errorf("%s: %d %s", name, c, b)

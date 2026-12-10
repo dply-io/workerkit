@@ -382,7 +382,8 @@ func wrap(s string) string {
 // rawFromMatches requires the raw message to have exactly one From address, equal to want, and
 // a Sender (if any) equal to it, so raw MIME cannot spoof another identity. Header lines must end
 // in CRLF (a bare CR or LF could end the headers for Go but not for the SMTP server, or the other
-// way), and Resent-* headers, which name another sender, are refused.
+// way), at most 998 bytes, with no control characters but tab, and Resent-* headers, which name
+// another sender, are refused.
 func rawFromMatches(raw, want string) error {
 	end := strings.Index(raw, "\r\n\r\n")
 	if end < 0 {
@@ -390,6 +391,16 @@ func rawFromMatches(raw, want string) error {
 	}
 	if hdr := raw[:end+2]; strings.Count(hdr, "\r") != strings.Count(hdr, "\r\n") || strings.Count(hdr, "\n") != strings.Count(hdr, "\r\n") {
 		return errors.New("raw message: header lines must end in CRLF (no bare CR or LF)")
+	}
+	for _, line := range strings.Split(raw[:end], "\r\n") {
+		if len(line) > 998 {
+			return errors.New("raw message: header lines must be at most 998 bytes")
+		}
+		for i := 0; i < len(line); i++ {
+			if c := line[i]; c < ' ' && c != '\t' || c == 0x7f {
+				return errors.New("raw message: control characters are not allowed in headers")
+			}
+		}
 	}
 	msg, err := mail.ReadMessage(strings.NewReader(raw))
 	if err != nil {
