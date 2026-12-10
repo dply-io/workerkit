@@ -1,0 +1,7 @@
+name = "analytics-hits"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[analytics_engine_datasets]]
+binding = "HITS"
+dataset = "page_hits"

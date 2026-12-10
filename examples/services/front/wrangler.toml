@@ -1,0 +1,13 @@
+name = "svc-front"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[services]]
+binding = "BACK"
+service = "svc-back"
+
+[[services]]
+binding = "GREETER"
+service = "svc-back"
+entrypoint = "Greeter"
+props = { greeting = "bonjour" }

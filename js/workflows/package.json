@@ -1,0 +1,15 @@
+{
+  "name": "@workerkit/workflows",
+  "version": "0.1.0",
+  "description": "Durable workflows on workerkit actors: steps, sleeps, retries, queue waits, join/race, versioning, rollback.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.js" }, "./engine": "./engine.js" },
+  "files": ["index.js", "index.d.ts", "engine.js", "README.md"],
+  "peerDependencies": { "@workerkit/actors": "*" },
+  "peerDependenciesMeta": { "@workerkit/actors": { "optional": true } },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=22" }
+}

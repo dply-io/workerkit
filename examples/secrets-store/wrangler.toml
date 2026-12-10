@@ -1,0 +1,8 @@
+name = "secrets-store"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[secrets_store_secrets]]
+binding = "STRIPE_KEY"
+store_id = "prod"
+secret_name = "stripe_key"

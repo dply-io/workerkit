@@ -1,0 +1,10 @@
+name = "env-secrets"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+GREETING = "hello"
+FEATURES = "a,b"
+
+[version_metadata]
+binding = "VERSION"

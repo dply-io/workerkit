@@ -1,0 +1,10 @@
+name = "kv-counter"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+GREETING = "hi"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "kv1"

@@ -1,0 +1,19 @@
+name = "loader-and-stubs"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# Worker Loader: run code that arrives at runtime in its own isolate.
+[[worker_loaders]]
+binding = "LOADER"
+
+# Products dply base does not have: the config still deploys, using them throws.
+[[vectorize]]
+binding = "VECTORS"
+index_name = "docs"
+
+[images]
+binding = "IMAGES"
+
+# unsafe_eval: eval() and new Function() in this worker.
+[unsafe_eval]
+binding = "UNSAFE_EVAL"

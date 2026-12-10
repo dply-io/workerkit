@@ -1,0 +1,8 @@
+name = "ratelimit-api"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+simple = { limit = 3, period = 60 }   # 3 requests per key in each 60 s window

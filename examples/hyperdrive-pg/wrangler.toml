@@ -1,0 +1,11 @@
+name = "hyperdrive-pg"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[hyperdrive]]
+binding = "DB"
+id = "dply-base-demo"
+# For `wrangler dev` style local runs; workerkit also reads
+# CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DB, which try-hyperdrive.sh sets.
+localConnectionString = "postgres://app.demo:password@127.0.0.1:6432/app"

@@ -1,0 +1,7 @@
+name = "tail-consumer"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "EVENTS"
+id = "tail-events"

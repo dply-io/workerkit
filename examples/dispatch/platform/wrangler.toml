@@ -1,0 +1,8 @@
+name = "dispatch-platform"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# env.DISPATCHER.get("acme") reaches the worker "customers--acme" of the same account.
+[[dispatch_namespaces]]
+binding = "DISPATCHER"
+namespace = "customers"

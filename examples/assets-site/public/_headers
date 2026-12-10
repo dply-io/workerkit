@@ -1,0 +1,3 @@
+/app.css
+  Cache-Control: public, max-age=3600
+  X-From: assets

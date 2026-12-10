@@ -1,0 +1,16 @@
+{
+  "name": "@workerkit/actors",
+  "version": "0.1.0",
+  "description": "Stateful actors on Durable Objects: state, actions, events, SQLite, schedules, queues.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": { "types": "./index.d.ts", "default": "./index.js" },
+    "./client": { "types": "./client.d.ts", "default": "./client.js" },
+    "./testing": "./testing/fake-do.js"
+  },
+  "files": ["index.js", "index.d.ts", "client.js", "client.d.ts", "testing"],
+  "scripts": { "test": "node --test test/*.test.js" }
+}

@@ -1,0 +1,12 @@
+name = "workflow-demo"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[workflows]]
+name = "order-flow"
+binding = "ORDER"
+class_name = "OrderFlow"
+
+[[kv_namespaces]]
+binding = "LOG"
+id = "wf-log"

@@ -1,0 +1,6 @@
+name = "tail-producer"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# every invocation of this worker is reported to tail-consumer's tail() handler
+tail_consumers = [{ service = "tail-consumer" }]

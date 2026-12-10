@@ -1,0 +1,10 @@
+name = "cron-ticker"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[triggers]
+crons = ["* * * * *", "*/2 * * * *"]
+
+[[kv_namespaces]]
+binding = "TICKS"
+id = "ticks"
