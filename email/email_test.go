@@ -2,6 +2,7 @@ package email
 
 import (
 	"bufio"
+	"encoding/json"
 	"net"
 	"net/http/httptest"
 	"strings"
@@ -112,7 +113,7 @@ func TestSend(t *testing.T) {
 		t.Error("Bcc leaked into the headers")
 	}
 	// raw MIME goes through untouched
-	c, _ = send(h, "a", `{"from":{"email":"hi@example.com"},"to":[{"email":"you@there.org"}],"raw":"Subject: raw\r\n\r\nbody\r\n"}`)
+	c, _ = send(h, "a", `{"from":{"email":"hi@example.com"},"to":[{"email":"you@there.org"}],"raw":"From: Hi <HI@example.com>\r\nSubject: raw\r\n\r\nbody\r\n"}`)
 	smtpd.mu.Lock()
 	rawData := smtpd.data
 	smtpd.mu.Unlock()
@@ -160,5 +161,35 @@ func TestSend(t *testing.T) {
 	}
 	if c, _ := send(h, "", ok); c != 401 {
 		t.Fatalf("no token: %d", c)
+	}
+}
+
+func TestRawMessageCannotSpoofFrom(t *testing.T) {
+	smtpd := startSMTP(t)
+	h := &Handler{Sender: SMTP{"smtp://" + smtpd.addr}, FromDomains: []string{"example.com"}, DailyLimit: 50,
+		Resolve: func(tok string) (string, bool) { return "t", true }}
+	raw := func(hdrs string) string {
+		b, _ := json.Marshal(map[string]any{"from": map[string]string{"email": "hi@example.com"}, "to": []map[string]string{{"email": "you@there.org"}},
+			"raw": hdrs + "Subject: x\r\n\r\nbody\r\n"})
+		return string(b)
+	}
+	for name, tc := range map[string]struct {
+		hdrs string
+		code int
+	}{
+		"valid":                      {"From: hi@example.com\r\n", 200},
+		"valid with name":            {"From: \"Boss\" <Hi@Example.com>\r\nSender: hi@example.com\r\n", 200},
+		"spoofed From":               {"From: ceo@bank.com\r\n", 400},
+		"two From headers":           {"From: hi@example.com\r\nFrom: ceo@bank.com\r\n", 400},
+		"two From addrs":             {"From: hi@example.com, ceo@bank.com\r\n", 400},
+		"spoofed Sender":             {"From: hi@example.com\r\nSender: ceo@bank.com\r\n", 400},
+		"missing From":               {"", 400},
+		"bare LF ends headers early": {"From: hi@example.com\n\nFrom: ceo@bank.com\r\n", 400},
+		"bare CR":                    {"From: hi@example.com\rFrom: ceo@bank.com\r\n", 400},
+		"Resent-From":                {"From: hi@example.com\r\nResent-From: ceo@bank.com\r\n", 400},
+	} {
+		if c, b := send(h, "a", raw(tc.hdrs)); c != tc.code {
+			t.Errorf("%s: %d %s", name, c, b)
+		}
 	}
 }

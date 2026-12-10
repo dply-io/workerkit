@@ -2,6 +2,7 @@
 package workerd
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -89,8 +90,7 @@ func Render(p Params) string {
 		}
 	}
 	for i, sv := range p.Config.Services {
-		cfg, _ := json.Marshal(map[string]any{"entrypoint": sv.Entrypoint, "props": sv.Props})
-		fmt.Fprintf(&b, "        (name = %s, wrapped = (moduleName = \"dply-svc\", innerBindings = [(name = \"gw\", service = \"svc%d\"), (name = \"cfg\", json = %s)])),\n", q(sv.Binding), i, q(string(cfg)))
+		fmt.Fprintf(&b, "        (name = %s, wrapped = (moduleName = \"dply-svc\", innerBindings = [(name = \"gw\", service = \"svc%d\")])),\n", q(sv.Binding), i)
 	}
 	if a := p.Config.Assets; a != nil && a.Binding != "" {
 		fmt.Fprintf(&b, "        (name = %s, service = \"assets\"),\n", q(a.Binding))
@@ -157,7 +157,10 @@ func Render(p Params) string {
 		b.WriteString(p.gateway(fmt.Sprintf("kv%d", i), "kv", "X-Namespace", kv.ID))
 	}
 	for i, sv := range p.Config.Services {
-		b.WriteString(p.gateway(fmt.Sprintf("svc%d", i), "service", "X-Service-Target", sv.Service))
+		// The entrypoint and props are the binding's config, injected here (the caller's isolate cannot
+		// alter an injected header) and applied by the host; the stub's request body never carries them.
+		cfg, _ := json.Marshal(map[string]any{"entrypoint": sv.Entrypoint, "props": sv.Props})
+		b.WriteString(p.gatewayWith(fmt.Sprintf("svc%d", i), "service", [][2]string{{"X-Service-Target", sv.Service}, {"X-Service-Cfg", base64.StdEncoding.EncodeToString(cfg)}}))
 	}
 	b.WriteString(hdServices)
 	b.WriteString(p.gatewayWith("cache", "cache", nil))
@@ -435,9 +438,8 @@ const dec = (v) => {
 // SvcJS is the internal module behind a services binding: a stub whose fetch() goes to
 // the target worker and whose other properties are RPC methods.
 const SvcJS = SerJS + `export default function (env) {
-  const cfg = env.cfg;
   const rpc = async (method, args) => {
-    const res = await env.gw.fetch("http://dply/__rpc", { method: "POST", body: JSON.stringify({ entrypoint: cfg.entrypoint || undefined, props: cfg.props || undefined, method, args: args.map(enc) }) });
+    const res = await env.gw.fetch("http://dply/__rpc", { method: "POST", body: JSON.stringify({ method, args: args.map(enc) }) });
     const out = await res.json();
     if (out.error) throw dec(out.error);
     return dec(out.result);

@@ -38,3 +38,30 @@ func TestHandlerRefusesAttachAndVacuum(t *testing.T) {
 func quote(s string) string {
 	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`).Replace(s) + `"`
 }
+
+func TestBannedStatementTable(t *testing.T) {
+	for sql, want := range map[string]bool{
+		"\vATTACH 'x' AS y":                    true,
+		"SELECT 1;\v\fDETACH y":                true,
+		"\x00ATTACH 'x' AS y":                  true,
+		" ATTACH 'x' AS y":                     true,
+		"\x01 SELECT 1":                        true,
+		"/*a*/\v/*b*/ATTACH 'x' AS y":          true,
+		"SELECT 1; ATTACH 'x' AS y":            true,
+		"select 1;attach 'x' as y":             true,
+		"'x'; SELECT 1":                        true,
+		"VACUUM INTO '/tmp/x'":                 true,
+		"INSERT INTO t VALUES ('attach')":      false,
+		"SELECT 'attach'; SELECT \"detach\"":   false,
+		"SELECT 1 -- attach":                   false,
+		"\v SELECT * FROM t":                   false,
+		"INSERT INTO t(a) VALUES (1);":         false,
+		"WITH c AS (SELECT 1) SELECT * FROM c": false,
+		"EXPLAIN SELECT 1":                     false,
+		"SELECT 1; SELECT 2;\n":                false,
+	} {
+		if got := bannedStatement(sql); got != want {
+			t.Errorf("%q: banned=%v want %v", sql, got, want)
+		}
+	}
+}

@@ -144,6 +144,9 @@ func bannedStatement(sql string) bool {
 				i = len(sql)
 			}
 		case c == '\'' || c == '"' || c == '`' || c == '[':
+			if start { // no statement starts with a quoted token
+				return true
+			}
 			end := c
 			if c == '[' {
 				end = ']'
@@ -157,7 +160,7 @@ func bannedStatement(sql string) bool {
 		case c == ';':
 			start = true
 			i++
-		case c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f':
+		case c == ' ' || c >= '\t' && c <= '\r': // SQLite's whitespace: 0x09-0x0D and 0x20 (includes \v)
 			i++
 		default:
 			j := i
@@ -165,6 +168,9 @@ func bannedStatement(sql string) bool {
 				j++
 			}
 			if start {
+				if j == i { // not a word (control byte, non-ASCII, quote...): no SQL statement starts so; fail closed
+					return true
+				}
 				switch strings.ToLower(sql[i:max(j, i+1)]) {
 				case "attach", "detach", "vacuum":
 					return true

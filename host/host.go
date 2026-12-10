@@ -759,7 +759,27 @@ func (h *Host) ServiceHandler() http.Handler {
 		}
 		if r.URL.Path == "/__rpc" && r.Method == "POST" {
 			body, _ := io.ReadAll(io.LimitReader(r.Body, 32<<20))
-			out, err := h.Internal(w, "/__dply/rpc", json.RawMessage(body))
+			// Only method and args come from the caller; the entrypoint and props are the binding's
+			// config, injected by workerd as X-Service-Cfg (absent for a dispatch binding: none).
+			var call struct {
+				Method json.RawMessage `json:"method"`
+				Args   json.RawMessage `json:"args"`
+			}
+			if json.Unmarshal(body, &call) != nil {
+				http.Error(rw, "bad request", http.StatusBadRequest)
+				return
+			}
+			var cfg struct {
+				Entrypoint string          `json:"entrypoint,omitempty"`
+				Props      json.RawMessage `json:"props,omitempty"`
+			}
+			if raw, err := base64.StdEncoding.DecodeString(r.Header.Get("X-Service-Cfg")); err == nil {
+				json.Unmarshal(raw, &cfg)
+			}
+			if string(cfg.Props) == "null" {
+				cfg.Props = nil
+			}
+			out, err := h.Internal(w, "/__dply/rpc", map[string]any{"entrypoint": cfg.Entrypoint, "props": cfg.Props, "method": call.Method, "args": call.Args})
 			rw.Header().Set("Content-Type", "application/json")
 			if err != nil {
 				msg, _ := json.Marshal(map[string]any{"error": map[string]any{"$": "error", "name": "Error", "message": "service " + target + ": " + err.Error()}})
@@ -769,7 +789,7 @@ func (h *Host) ServiceHandler() http.Handler {
 			rw.Write(out)
 			return
 		}
-		for _, k := range []string{"Authorization", "X-Binding", "X-Service-Target"} {
+		for _, k := range []string{"Authorization", "X-Binding", "X-Service-Target", "X-Service-Cfg"} {
 			r.Header.Del(k)
 		}
 		r.Header.Set("X-Worker", target)
@@ -895,6 +915,7 @@ func (h *Host) DispatchHandler() http.Handler {
 		}
 		r.Header.Del("X-Dispatch-Name")
 		r.Header.Del("X-Namespace")
+		r.Header.Del("X-Service-Cfg") // a dispatch binding has none; the caller must not supply one
 		r.Header.Set("X-Service-Target", target)
 		svc.ServeHTTP(rw, r)
 	})

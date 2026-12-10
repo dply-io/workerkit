@@ -211,6 +211,11 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusRequestEntityTooLarge, "message too large")
 			return
 		}
+		// The envelope sender was checked above; the headers a recipient sees must say the same.
+		if err := rawFromMatches(*m.Raw, m.From.Email); err != nil {
+			fail(w, http.StatusBadRequest, err.Error())
+			return
+		}
 		body = []byte(*m.Raw)
 	} else {
 		var err error
@@ -372,4 +377,38 @@ func wrap(s string) string {
 		s = s[76:]
 	}
 	return b.String() + s + "\r\n"
+}
+
+// rawFromMatches requires the raw message to have exactly one From address, equal to want, and
+// a Sender (if any) equal to it, so raw MIME cannot spoof another identity. Header lines must end
+// in CRLF (a bare CR or LF could end the headers for Go but not for the SMTP server, or the other
+// way), and Resent-* headers, which name another sender, are refused.
+func rawFromMatches(raw, want string) error {
+	end := strings.Index(raw, "\r\n\r\n")
+	if end < 0 {
+		return errors.New("raw message: headers must end with a blank line, every line ending in CRLF")
+	}
+	if hdr := raw[:end+2]; strings.Count(hdr, "\r") != strings.Count(hdr, "\r\n") || strings.Count(hdr, "\n") != strings.Count(hdr, "\r\n") {
+		return errors.New("raw message: header lines must end in CRLF (no bare CR or LF)")
+	}
+	msg, err := mail.ReadMessage(strings.NewReader(raw))
+	if err != nil {
+		return errors.New("raw message: " + err.Error())
+	}
+	for k := range msg.Header {
+		if strings.HasPrefix(strings.ToLower(k), "resent-") {
+			return errors.New("raw message: " + k + " is not allowed")
+		}
+	}
+	from, err := msg.Header.AddressList("From")
+	if err != nil || len(msg.Header["From"]) != 1 || len(from) != 1 || !strings.EqualFold(from[0].Address, want) {
+		return errors.New("raw message: the From header must be exactly " + want + " (the envelope sender)")
+	}
+	if len(msg.Header["Sender"]) > 0 {
+		s, err := msg.Header.AddressList("Sender")
+		if err != nil || len(msg.Header["Sender"]) != 1 || len(s) != 1 || !strings.EqualFold(s[0].Address, want) {
+			return errors.New("raw message: the Sender header must be " + want + " or absent")
+		}
+	}
+	return nil
 }
