@@ -1,0 +1,41 @@
+# One replica only: Durable Object storage is local disk, so workerkit cannot be scaled out.
+apiVersion: v1
+kind: Service
+metadata:
+  name: workerkit
+spec:
+  selector: { app: workerkit }
+  ports:
+    - { name: http, port: 8787, targetPort: 8787 }
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: workerkit
+spec:
+  serviceName: workerkit
+  replicas: 1
+  selector:
+    matchLabels: { app: workerkit }
+  template:
+    metadata:
+      labels: { app: workerkit }
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext: { runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001 }
+      containers:
+        - name: workerkit
+          image: workerkit
+          # The app is baked into the image (/apps); the volume holds only state.
+          # WORKERKIT_STATE=/data and WORKERD_BIN come from the image.
+          args: ["serve", "/apps", "--listen", "0.0.0.0:8787"]
+          ports: [{ name: http, containerPort: 8787 }]
+          readinessProbe:
+            tcpSocket: { port: 8787 }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources: { requests: { storage: 5Gi } }

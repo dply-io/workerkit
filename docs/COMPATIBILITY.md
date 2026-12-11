@@ -2,7 +2,7 @@
 
 What `workerkit serve` (engine: workerd) runs. "Tested" means
 a test or a `scripts/try-*.sh` run against real workerd, with the example named; the
-status column follows the binding table in [bindings.md](bindings.md) and the "Workers bindings" rows
+status column follows the binding table in [bindings.md](bindings.md).
 Nothing here is claimed from Cloudflare's docs alone.
 
 ## Running it

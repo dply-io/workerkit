@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -193,3 +194,75 @@ func (c *S3) MakeBucket() error {
 	}
 	return nil
 }
+
+// Put stores body (length bytes) at key.
+func (c *S3) Put(key string, body io.Reader, length int64) error {
+	res, err := c.do("PUT", key, nil, nil, body, length)
+	if err == nil {
+		res.Body.Close()
+	}
+	return err
+}
+
+// Get opens key; a missing key is ErrNotFound.
+func (c *S3) Get(key string) (io.ReadCloser, error) {
+	res, err := c.do("GET", key, nil, nil, nil, 0)
+	if e, ok := err.(*s3Error); ok && e.Status == 404 {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return res.Body, nil
+}
+
+// Delete removes key; a missing key is not an error.
+func (c *S3) Delete(key string) error {
+	res, err := c.do("DELETE", key, nil, nil, nil, 0)
+	if e, ok := err.(*s3Error); ok && e.Status == 404 {
+		return nil
+	}
+	if err == nil {
+		res.Body.Close()
+	}
+	return err
+}
+
+// List returns every key under prefix with its size.
+func (c *S3) List(prefix string) (map[string]int64, error) {
+	out := map[string]int64{}
+	token := ""
+	for {
+		v := url.Values{"list-type": {"2"}, "prefix": {prefix}}
+		if token != "" {
+			v.Set("continuation-token", token)
+		}
+		res, err := c.do("GET", "", v, nil, nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		var page struct {
+			Contents []struct {
+				Key  string
+				Size int64
+			}
+			IsTruncated           bool
+			NextContinuationToken string
+		}
+		err = xml.NewDecoder(res.Body).Decode(&page)
+		res.Body.Close()
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range page.Contents {
+			out[o.Key] = o.Size
+		}
+		if !page.IsTruncated || page.NextContinuationToken == "" {
+			return out, nil
+		}
+		token = page.NextContinuationToken
+	}
+}
+
+// ErrNotFound is Get's answer for a missing key.
+var ErrNotFound = errors.New("s3: not found")

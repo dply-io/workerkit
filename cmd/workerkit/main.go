@@ -3,6 +3,7 @@
 //
 //	workerkit serve TARGET [--listen 127.0.0.1:8787] [--state DIR] [--wall-ms N] [--memory-mb N]
 //	workerkit status | list | logs APP | tail APP        (talk to a running serve over its admin socket)
+//	workerkit deploy [DIR] [--name N] [--example E]      (send a project to dply base; env DPLY_TOKEN, DPLY_BASE)
 //
 // TARGET is a project directory, a wrangler.toml/.json/.jsonc file, or a folder of projects.
 // Every app answers at NAME.localhost:<port> (the wrangler name). Needs the workerd binary (WORKERD_BIN, default "workerd" on PATH).
@@ -41,10 +42,12 @@ func main() {
 		serve(os.Args[2:])
 	case "status", "list", "logs", "tail":
 		operator(cmd, os.Args[2:])
+	case "deploy":
+		deploy(os.Args[2:])
 	case "version", "--version":
 		fmt.Println("workerkit", version)
 	default:
-		log.Fatal("usage: workerkit serve TARGET [--listen addr] [--state dir] [--wall-ms N] [--memory-mb N]\n       workerkit status | list | logs APP | tail APP [--state dir]")
+		log.Fatal("usage: workerkit serve TARGET [--listen addr] [--state dir] [--wall-ms N] [--memory-mb N]\n       workerkit status | list | logs APP | tail APP [--state dir]\n       workerkit deploy [DIR] [--name N] [--example E]   (env DPLY_TOKEN)")
 	}
 }
 

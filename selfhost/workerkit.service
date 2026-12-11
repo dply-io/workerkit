@@ -1,0 +1,29 @@
+# /etc/systemd/system/workerkit.service
+# Needs: /usr/local/bin/workerkit, workerd at /usr/local/bin/workerd, apps in /srv/workerkit/apps.
+#   useradd --system --home /var/lib/workerkit --shell /usr/sbin/nologin workerkit
+[Unit]
+Description=workerkit (Cloudflare Workers-compatible runtime)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=workerkit
+Group=workerkit
+Environment=WORKERD_BIN=/usr/local/bin/workerd
+Environment=WORKERKIT_STATE=/var/lib/workerkit
+ExecStart=/usr/local/bin/workerkit serve /srv/workerkit/apps --listen 127.0.0.1:8787
+StateDirectory=workerkit
+StateDirectoryMode=0700
+Restart=on-failure
+RestartSec=2
+# workerkit stops every workerd (SIGTERM, then SIGKILL after 2 s each) and exits on SIGTERM.
+TimeoutStopSec=15
+KillMode=mixed
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/workerkit
+
+[Install]
+WantedBy=multi-user.target

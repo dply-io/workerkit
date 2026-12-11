@@ -13,7 +13,7 @@ const post = (c, who, text) => {
 
 const chat = actor({
   onMigrate: (c) => c.sql.exec("CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, who TEXT, text TEXT, at INTEGER)"),
-  onCreate: (c) => { c.schedule.after(1000, "welcome"); },
+  onCreate: (c) => { c.log.info("room created"); c.schedule.after(1000, "welcome"); },
   actions: {
     say: (c, who, text) => post(c, who, text),
     history: (c, limit = 50) => c.db.execute("SELECT id, who, text, at FROM (SELECT * FROM messages ORDER BY id DESC LIMIT ?) ORDER BY id", limit),

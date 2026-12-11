@@ -1,0 +1,20 @@
+name: workerkit
+# Run from workers/ (the repo root of github.com/dply-io/workerkit):
+#   docker compose -f selfhost/compose.yaml up --build
+# The app (APP_DIR, default examples/actors-chat) is baked into the image and served at
+# http://<wrangler name>.localhost:8787/. Serve your own: APP_DIR=path/to/project docker compose ... up --build
+services:
+  workerkit:
+    build:
+      context: ..
+      dockerfile: selfhost/Dockerfile
+      args:
+        APP_DIR: ${APP_DIR:-examples/actors-chat}
+    ports:
+      - "127.0.0.1:8787:8787"   # drop 127.0.0.1: only behind a TLS proxy you control
+    volumes:
+      - state:/data                                 # Durable Object storage, alarms, secrets key: KEEP THIS
+    restart: unless-stopped
+    stop_grace_period: 15s
+volumes:
+  state:

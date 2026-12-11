@@ -1,0 +1,8 @@
+# kubectl kustomize workers/selfhost/k8s   (render)   |   kubectl apply -k workers/selfhost/k8s
+# Build and push the image first (docker build -f selfhost/Dockerfile ...), then set it here.
+resources:
+  - workerkit.yaml
+images:
+  - name: workerkit
+    newName: workerkit        # your registry/repo
+    newTag: local

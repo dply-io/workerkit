@@ -40,7 +40,6 @@ Status: **works** (tested against real workerd), **planned**, **stub** (loads, t
 | Vectorize, Images, Media, Stream, Pipelines, AI Search, mTLS, VPC, legacy blobs | `vectorize`, `images`, `media`, `stream`, `pipelines`, `ai_search`, `mtls_certificates`, `vpc_services`, `blobs` | stub | deploys; throws "not supported on dply base" when used (same as OpenOrange) | [unsupported.md](unsupported.md) |
 
 
-
 Try it locally (needs a workerd binary in `WORKERD_BIN`; the scripts find the one in `eval/orange` by themselves):
 
 ```

@@ -1,0 +1,8 @@
+# Keep secrets and junk out of the self-host image build context (context: workers/).
+**/.dev.vars
+**/.dev.vars.*
+**/.env
+**/.env.*
+**/node_modules
+.git
+state

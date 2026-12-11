@@ -93,10 +93,11 @@ type Host struct {
 	mu       sync.Mutex
 	workers  map[string]*Worker
 	tokens   map[string]string // bearer token -> tenant, while a worker runs
+	names    map[string]string // bearer token -> worker name, alongside tokens
 }
 
 func New(d Driver, root, gateway, suffix string, idle time.Duration) *Host {
-	h := &Host{Driver: d, Root: root, Gateway: gateway, Suffix: suffix, Idle: idle, workers: map[string]*Worker{}, tokens: map[string]string{}}
+	h := &Host{Driver: d, Root: root, Gateway: gateway, Suffix: suffix, Idle: idle, workers: map[string]*Worker{}, tokens: map[string]string{}, names: map[string]string{}}
 	h.cronMin = time.Now().Unix() / 60 // crons start at the next minute, not the one in progress
 	h.load()
 	go h.reaper()
@@ -109,6 +110,14 @@ func (h *Host) Resolve(token string) (string, bool) {
 	defer h.mu.Unlock()
 	t, ok := h.tokens[token]
 	return t, ok
+}
+
+// ResolveWorker is Resolve plus the worker the token was minted for (one pod start).
+func (h *Host) ResolveWorker(token string) (tenant, name string, ok bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	tenant, ok = h.tokens[token]
+	return tenant, h.names[token], ok && h.names[token] != ""
 }
 
 // Deploy stores a worker (wrangler config text, file name for its format, bundled script)
@@ -126,7 +135,7 @@ func (h *Host) DeployAssets(tenant, name string, wrangler []byte, wranglerFile s
 	if !validName(name) {
 		return fmt.Errorf("worker name must be 1-63 chars of a-z, 0-9, -")
 	}
-	if tenant == "" || strings.ContainsAny(tenant, "\r\n") {
+	if tenant == "" || strings.ContainsAny(tenant, "\r\n") || tenant[0] == '.' { // "." prefixes are the host's own keys in the R2 bucket
 		return errors.New("bad tenant")
 	}
 	if wranglerFile != "wrangler.json" && wranglerFile != "wrangler.jsonc" {
@@ -307,7 +316,7 @@ func (h *Host) acquire(w *Worker) (*httputil.ReverseProxy, error) {
 	if w.addr == "" {
 		token := randToken()
 		h.mu.Lock()
-		h.tokens[token] = w.Tenant
+		h.tokens[token], h.names[token] = w.Tenant, w.Name
 		h.mu.Unlock()
 		t0 := time.Now()
 		internal, nonce := randToken(), randToken()
@@ -315,6 +324,7 @@ func (h *Host) acquire(w *Worker) (*httputil.ReverseProxy, error) {
 		if err != nil {
 			h.mu.Lock()
 			delete(h.tokens, token)
+			delete(h.names, token)
 			h.mu.Unlock()
 			return nil, err
 		}
@@ -376,6 +386,7 @@ func (h *Host) stopLocked(w *Worker) {
 	h.Driver.Stop(w)
 	h.mu.Lock()
 	delete(h.tokens, w.token)
+	delete(h.names, w.token)
 	h.mu.Unlock()
 	w.addr, w.token, w.internal, w.nonce, w.proxy = "", "", "", "", nil
 }
@@ -391,10 +402,16 @@ func (h *Host) reaper() {
 		}
 		h.mu.Unlock()
 		for _, w := range ws {
-			w.mu.Lock()
+			if !w.mu.TryLock() { // starting or stopping: look again next tick
+				continue
+			}
 			if w.addr != "" && w.inflight == 0 && time.Since(w.last) > h.Idle {
 				log.Printf("worker %s: idle, sleeping", w.Name)
-				h.stopLocked(w)
+				go func() { // a driver's Stop may wait for the pod to flush state; crons and alarms must not
+					defer w.mu.Unlock()
+					h.stopLocked(w)
+				}()
+				continue
 			}
 			w.mu.Unlock()
 		}
@@ -720,16 +737,26 @@ func (h *Host) Logs(tenant, name string, n int64) ([]byte, bool) {
 	if w == nil || w.Tenant != tenant {
 		return nil, false
 	}
-	f, err := os.Open(filepath.Join(w.Dir, "worker.log"))
-	if err != nil {
-		return []byte{}, true
+	b := []byte{}
+	if f, err := os.Open(filepath.Join(w.Dir, "worker.log")); err == nil {
+		st, _ := f.Stat()
+		off := max(st.Size()-n, 0)
+		b = make([]byte, st.Size()-off)
+		f.ReadAt(b, off)
+		f.Close()
 	}
-	defer f.Close()
-	st, _ := f.Stat()
-	off := max(st.Size()-n, 0)
-	b := make([]byte, st.Size()-off)
-	f.ReadAt(b, off)
+	if ll, ok := h.Driver.(LiveLogger); ok {
+		b = append(b, ll.LiveLog(w, n)...)
+		b = b[max(int64(len(b))-n, 0):]
+	}
 	return b, true
+}
+
+// LiveLogger is a Driver whose running workers write somewhere other than worker.log (a pod's
+// log): Logs appends LiveLog's last n bytes to what worker.log holds.
+// ponytail: LogPath (following) still sees only worker.log.
+type LiveLogger interface {
+	LiveLog(w *Worker, n int64) []byte
 }
 
 // LogPath is the worker's log file (the one Logs reads), for following it.
@@ -930,7 +957,10 @@ func (h *Host) Shutdown() {
 		ws = append(ws, w)
 	}
 	h.mu.Unlock()
+	var wg sync.WaitGroup // in parallel: a driver's Stop may wait for the pod to flush its state
 	for _, w := range ws {
-		h.stop(w)
+		wg.Add(1)
+		go func() { defer wg.Done(); h.stop(w) }()
 	}
+	wg.Wait()
 }

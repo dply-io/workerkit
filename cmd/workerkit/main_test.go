@@ -131,3 +131,39 @@ func TestAdminSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestDeployBody(t *testing.T) {
+	d := t.TempDir()
+	write(t, d+"/wrangler.toml", "name = \"hi\"\nmain = \"dist/index.js\"\ncompatibility_date = \"2025-01-01\"\n[assets]\ndirectory = \"public\"\n")
+	write(t, d+"/dist/index.js", "export default {}")
+	write(t, d+"/public/a.txt", "A")
+	name, body, err := deployBody(d + "/wrangler.toml")
+	if err != nil || name != "hi" || body["script"] != "export default {}" || body["assets"].(map[string]string)["/a.txt"] != "QQ==" {
+		t.Fatalf("%q %v %v", name, body, err)
+	}
+	if _, ok := body["wrangler_file"]; ok {
+		t.Fatal("toml needs no wrangler_file")
+	}
+	os.Remove(d + "/dist/index.js")
+	if _, _, err := deployBody(d + "/wrangler.toml"); err == nil || !strings.Contains(err.Error(), "bundled") {
+		t.Fatalf("missing script should explain bundling: %v", err)
+	}
+
+	var got struct{ auth, path, method string }
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.auth, got.path, got.method = r.Header.Get("Authorization"), r.URL.Path, r.Method
+		if r.URL.Path == "/api/workers/bad" {
+			http.Error(w, `{"error":"taken"}`, 409)
+			return
+		}
+		io.WriteString(w, `{"name":"hi"}`)
+	}))
+	defer srv.Close()
+	out, err := putWorker(srv.Client(), srv.URL+"/api/", "tok", "hi", map[string]any{"example": "x"})
+	if err != nil || out != `{"name":"hi"}` || got.auth != "Bearer tok" || got.path != "/api/workers/hi" || got.method != "PUT" {
+		t.Fatalf("%q %v %+v", out, err, got)
+	}
+	if _, err := putWorker(srv.Client(), srv.URL+"/api", "tok", "bad", nil); err == nil || !strings.Contains(err.Error(), "409") {
+		t.Fatalf("409 should surface: %v", err)
+	}
+}

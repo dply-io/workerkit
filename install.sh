@@ -2,14 +2,16 @@
 # Install workerkit into ~/.local/bin (no sudo, no telemetry). Verifies the tarball's sha256
 # against checksums.txt from the same place before unpacking.
 #
-#   WORKERKIT_BASE=<url or directory holding checksums.txt and the tarballs> sh install.sh
+#   curl -fsSL https://raw.githubusercontent.com/dply-io/workerkit/main/install.sh | sh
+#
+# WORKERKIT_BASE overrides where the release comes from (a URL or a directory holding
+# checksums.txt and the tarballs); the default is the latest GitHub release.
 #
 # WORKERKIT_PREFIX changes the install root (default ~/.local). Needs curl or wget (URLs only), tar, and sha256sum or shasum.
 set -eu
 
-BASE=${WORKERKIT_BASE:-}
+BASE=${WORKERKIT_BASE:-https://github.com/dply-io/workerkit/releases/latest/download}
 PREFIX=${WORKERKIT_PREFIX:-$HOME/.local}
-[ -n "$BASE" ] || { echo "set WORKERKIT_BASE to the release URL (or a local directory) holding checksums.txt and the tarballs" >&2; exit 1; }
 
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
 case "$os" in linux|darwin) ;; *) echo "unsupported OS: $os" >&2; exit 1 ;; esac
