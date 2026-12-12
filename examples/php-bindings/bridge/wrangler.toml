@@ -10,7 +10,12 @@ BRIDGE_RPC = "BACK.add,BACK.greet,COUNTER.hit"   # RPC is denied unless the exac
 BRIDGE_SECRETS = "KEY"                            # Secrets Store bindings whose value PHP may read
 BRIDGE_D1_EXEC = "1"                              # demo only: lets the d1 demo create a table. Leave it off in production.
 # BRIDGE_READ_TOKEN: optional second secret that may only call read routes (kv get/list, r2 get/head/list, cache get)
-BRIDGE_BINDINGS = "NOTES,LOG,FILES,DB,JOBS,BACK,COUNTER,AI,HITS,LIMITER,KEY,ORDER,EMAIL,BROWSER,cache:demo"
+BRIDGE_DISPATCH = "DISPATCH"                      # dispatch namespaces PHP may call a customer worker through (runs their code: not for a public bridge)
+# PHP_URL = "https://app.example.com/bridge-events"   # queue batches, cron ticks and tail events are posted here (see Receiver)
+BRIDGE_BINDINGS = "NOTES,LOG,FILES,DB,JOBS,BACK,COUNTER,AI,HITS,LIMITER,KEY,ORDER,EMAIL,BROWSER,DISPATCH,cache:demo"
+
+[triggers]
+crons = ["* * * * *"]
 
 [[kv_namespaces]]
 binding = "NOTES"
@@ -78,3 +83,7 @@ name = "EMAIL"
 
 [browser]
 binding = "BROWSER"
+
+[[dispatch_namespaces]]
+binding = "DISPATCH"
+namespace = "customers"   # DISPATCH.get("hello") reaches the worker customers--hello

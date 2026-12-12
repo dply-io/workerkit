@@ -357,6 +357,17 @@ const kinds = {
 			}
 		}
 	},
+	dispatch: {
+		is: (b) => has("get")(b) && !has("put")(b) && !has("idFromName")(b) && !has("run")(b) && !has("create")(b),
+		ops: {
+			async "POST fetch"(b, req, q) {
+				return dispatchFetch(this, b, req, q);
+			},
+			async "GET fetch"(b, req, q) {
+				return dispatchFetch(this, b, req, q);
+			}
+		}
+	},
 	ai: {
 		is: has("run"),
 		ops: { async "POST run"(b, req) {
@@ -521,6 +532,12 @@ function doStub(b, q) {
 	if (name.length > 256) throw bad("name over 256 characters");
 	return b.get(b.idFromName(name));
 }
+function dispatchFetch(ctx, b, req, q) {
+	if (!list(ctx.env.BRIDGE_DISPATCH).includes(ctx.name)) throw new Fail(403, "dispatch_not_listed", `${ctx.name} is not in BRIDGE_DISPATCH`);
+	const w = need(q, "worker");
+	if (!/^[a-z0-9][a-z0-9-]{0,62}$/i.test(w)) throw bad("bad ?worker=");
+	return forward(req, q, b.get(w));
+}
 function browserFetch(b, req, q) {
 	if (req.headers.get("upgrade")) throw bad("no WebSocket through the bridge");
 	return forward(req, q, b);
@@ -547,6 +564,44 @@ const cacheOps = {
 		return ok(await c.delete(cacheUrl(key(q, 2048))));
 	}
 };
+async function toPhp(env, type, payload) {
+	if (!env.PHP_URL) return false;
+	const res = await fetch(env.PHP_URL, {
+		method: "POST",
+		headers: {
+			authorization: `Bearer ${env.BRIDGE_TOKEN}`,
+			"content-type": "application/json"
+		},
+		body: JSON.stringify({
+			type,
+			...payload
+		})
+	});
+	if (!res.ok) throw new Error(`PHP answered ${res.status}`);
+	return await res.json().catch(() => ({}));
+}
+async function queueToPhp(batch, env) {
+	const r = await toPhp(env, "queue", {
+		queue: batch.queue,
+		messages: batch.messages.map((m) => ({
+			id: m.id,
+			body: m.body,
+			timestamp: m.timestamp?.getTime?.() ?? null,
+			attempts: m.attempts
+		}))
+	});
+	const retry = new Set(r?.retry ?? []);
+	for (const m of batch.messages) retry.has(m.id) ? m.retry() : m.ack();
+}
+const tailToPhp = (events, env) => toPhp(env, "tail", { events: events.map((e) => ({
+	scriptName: e.scriptName,
+	outcome: e.outcome,
+	eventTimestamp: e.eventTimestamp,
+	url: e.event?.request?.url ?? null,
+	status: e.event?.response?.status ?? null,
+	logs: (e.logs ?? []).map((l) => `${l.level}: ${[].concat(l.message).join(" ")}`),
+	exceptions: (e.exceptions ?? []).map((x) => x.message)
+})) });
 const READ_ROUTES = /* @__PURE__ */ new Set([
 	"kv GET get",
 	"kv GET list",
@@ -573,7 +628,7 @@ async function bridge(req, env) {
 			const have = exposed.filter((n) => n.startsWith("cache:") || env[n] !== null && typeof env[n] === "object" || typeof env[n] === "function");
 			return ok({ bindings: have.map((n) => ({
 				name: n,
-				kind: n.startsWith("cache:") ? "cache" : Object.keys(kinds).find((k) => kinds[k].is(env[n])) ?? "unknown"
+				kind: n.startsWith("cache:") ? "cache" : list(env.BRIDGE_DISPATCH).includes(n) ? "dispatch" : Object.keys(kinds).find((k) => kinds[k].is(env[n])) ?? "unknown"
 			})) });
 		}
 		if (extra.length || !name || !op) throw new Fail(404, "not_found", "use /v1/<kind>/<binding>/<op>");
@@ -602,7 +657,17 @@ async function bridge(req, env) {
 // workers/examples/php-bindings/bridge/src/app.js
 var app_default = {
 	fetch: bridge,
+	async scheduled(ev, env) {
+		await toPhp(env, "scheduled", {
+			cron: ev.cron,
+			scheduledTime: ev.scheduledTime
+		});
+	},
+	async tail(events, env) {
+		await tailToPhp(events, env);
+	},
 	async queue(batch, env) {
+		if (env.PHP_URL) return queueToPhp(batch, env);
 		for (const m of batch.messages) {
 			await env.LOG.put(`job:${m.body?.run ?? "-"}:${m.id}`, JSON.stringify(m.body), { expirationTtl: 3600 });
 			m.ack();

@@ -100,12 +100,31 @@ For other languages: `/v1/<kind>/<BINDING>/<op>`, JSON answers `{"ok":true,"valu
 
 | Binding | PHP | Notes |
 |---|---|---|
-| KV, R2, Cache, Queues (send), Service fetch and RPC, Durable Objects (fetch, RPC), AI, Analytics Engine, Rate limit, Secrets Store, Workflows | works | verified by `tests/LiveTest.php` against workerd (R2 on minio). |
+| KV, R2, Cache, Queues (send), Dispatch namespaces, Actors (the `workerkit/actors` client), Service fetch and RPC, Durable Objects (fetch, RPC), AI, Analytics Engine, Rate limit, Secrets Store, Workflows | works | verified by `tests/LiveTest.php` against workerd (R2 on minio). |
 | D1 | works with a database behind the engine | needs libSQL sqld locally; the bridge's D1 mapping is tested in Node against SQLite; `d1.php` also runs against hosted D1 (the live demo). |
 | Send Email | works with SMTP | needs `SMTP_URL` on the engine; without it the call reports a clear `binding_error`. |
 | Browser | partial | plain HTTP only; the DevTools WebSocket needs a Worker in between. Needs Chromium behind the engine. |
 | Vectorize | untested | generic pass-through; no local backend to run it against. |
-| Queue consumers, Workflow classes, Cron, Tail, Durable Object classes | not PHP | these are Worker code. PHP starts them and reads their results. |
-| Assets, Hyperdrive, Worker Loader, Dispatch, Facets, env vars | not exposed | see each binding's page for the PHP route (PDO for Hyperdrive, a wrapper Worker for the rest). |
+| Queue consumers, Cron, Tail | works, through a Receiver | the other direction, see below. Verified by `LiveTest.php` (a `php -S` receiver). |
+| Workflow classes, Durable Object classes, actor classes | not PHP | these are Worker code. PHP starts them and reads their results. |
+| Multi-worker | partial | PHP calls several workers (`BACK`, a customer worker, an actors worker) through service and dispatch bindings; PHP itself is not a Worker. |
+| Worker Loader | not exposed | it runs arbitrary code, so the bridge does not offer it. |
+| Assets, Hyperdrive, Facets, env vars | not exposed | see each binding's page for the PHP route (PDO for Hyperdrive; an assets binding is a fetcher, so `service()->fetch()` should reach it, not run). |
+
+## Queues, cron and tail: PHP as the handler
+
+A Worker handler runs inside workerd, so PHP cannot be one. The bridge turns it around: its `queue()`, `scheduled()` and `tail()` handlers `POST` the event to a URL of yours (the `PHP_URL` var, via `toPhp` in `bridge.js`) with the bridge token as the bearer, and `Workerkit\Bindings\Receiver` on your side checks the token and calls your function:
+
+```php
+(new Receiver($token, [
+    'queue'     => fn (array $batch) => ...,  // ['queue', 'messages' => [['id','body','timestamp','attempts']]]; return ['retry' => [ids]] to retry some
+    'scheduled' => fn (array $tick) => ...,   // ['cron', 'scheduledTime']
+    'tail'      => fn (array $t) => ...,      // ['events' => [['scriptName','outcome','url','status','logs','exceptions']]]
+]))->serve();
+```
+
+A 2xx answer acks the batch; an error retries it. Cron runs from the `[triggers] crons` in the bridge's wrangler.toml, and tail events come from the workers that list the bridge in `tail_consumers`. `examples/php-bindings/php/receiver.php` is a working receiver. `PHP_URL` must be reachable from the Worker: locally on loopback, start `serve.sh` with `PHP_URL=http://127.0.0.1:PORT/` (it sets `WORKERKIT_LOCAL_OUTBOUND=1`, which lets the engine's `fetch()` reach private addresses; never set that in production).
+
+Dispatch: `$b->dispatch('DISPATCH')->get('acme')->fetch('/path')` calls the customer worker `customers--acme`. The namespace must be named in `BRIDGE_DISPATCH`; that runs other people's code, so keep it off a public bridge (the hosted demo does).
 
 Not covered: WebSockets, streaming AI output in the client, R2 multipart and range reads, request signing. There is one full token and one read token, not per-binding scopes.

@@ -35,6 +35,7 @@ class Bindings
     public function cache(string $name): Cache { return new Cache($this, $name); }
     public function service(string $name): Service { return new Service($this, 'service', $name); }
     public function browser(string $name): Service { return new Service($this, 'browser', $name); }
+    public function dispatch(string $name): Dispatch { return new Dispatch($this, $name); }
     public function durableObject(string $name): DurableObject { return new DurableObject($this, $name); }
     public function ai(string $name): Ai { return new Ai($this, $name); }
     public function analytics(string $name): Analytics { return new Analytics($this, $name); }

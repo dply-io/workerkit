@@ -108,7 +108,7 @@ const goEnv = withVars("go-env-secrets", "API_KEY=abc123\n");
 // (a thunk: the copy must happen after the build)
 const rustDirs = (...names) => () => { const d = mkdtempSync(join(tmp, "rust-")); for (const n of names) cpSync(ex(n), join(d, n.replace(/\//g, "-")), { recursive: true }); return [d]; };
 const rustNames = ["rust-kv", "rust-queues", "rust-cache", "rust-ratelimit", "rust-do", "rust-services-back", "rust-services-front", "rust-workflows",
-  "rust-env-secrets", "rust-secrets-store", "rust-assets", "rust-analytics", "rust-tail-producer", "rust-dispatch", "rust-loader"];
+  "rust-env-secrets", "rust-secrets-store", "rust-assets", "rust-analytics", "rust-tail-producer", "rust-tail-consumer", "rust-dispatch", "rust-loader"];
 const rustCases = [
   ["rust-kv", [ex("rust-kv")], "rust-kv", {}, async (c) => {
     const a = (await c.get("/")).text, b = (await c.get("/")).text;
@@ -134,6 +134,8 @@ const rustCases = [
     assert.equal((await c.json("/hit/a")).count, 1); assert.equal((await c.json("/hit/a")).count, 2);
     await has(c, "/alarm/a?in=1", "alarm set");
     await until(async () => (await c.json("/state/a")).fired === 1, "the alarm");
+    assert.equal((await c.json("/facet/a")).facetCount, 1); assert.equal((await c.json("/facet/a")).facetCount, 2); // a Child facet with its own SQLite
+    assert.equal((await c.json("/facet/b")).facetCount, 1);
   }],
   ["rust-services", rustDirs("rust-services-back", "rust-services-front"), "rs-svc-front", {}, async (c) => {
     await has(c, "/fetch", "back says hi to /some/path"); await has(c, "/add", '"sum":42'); await has(c, "/boom", "caught: boom from rs-svc-back");
@@ -141,7 +143,11 @@ const rustCases = [
   ["rust-workflows", [ex("rust-workflows")], "rust-workflows", {}, async (c) => { // the workflow class is Rust too
     const { id } = await c.json("/start");
     const st = await until(async () => { const s = await c.json("/status?id=" + id); return s.status === "complete" && s; }, "the workflow");
-    assert.deepEqual(st.output, { total: 11, result: "shipped" });
+    assert.deepEqual(st.output, { total: 11, result: "shipped", approvedBy: null });
+    const w = (await c.json("/start?wait=1")).id; // step.waitForEvent holds the run until instance.sendEvent
+    assert.notEqual((await c.json("/status?id=" + w)).status, "complete"); // still waiting
+    const ws = await until(async () => { await c.get("/approve?id=" + w); const s = await c.json("/status?id=" + w); return s.status === "complete" && s; }, "the approved workflow", 25000);
+    assert.deepEqual(ws.output, { total: 11, result: "shipped", approvedBy: "ann" });
   }],
   ["rust-env-secrets", [ex("rust-env-secrets")], "rust-env-secrets", {}, async (c) => {
     const j = await c.json("/"); assert.equal(j.greeting, "hello"); assert.deepEqual(j.features, ["a", "b"]); assert.ok(j.version.id);
@@ -159,6 +165,12 @@ const rustCases = [
     await has(c, "/x", "produced");
     const consumer = api(c.port, "tail-consumer");
     await until(async () => (await consumer.get("/")).text.includes("rust producer saw /x"), "the tail event");
+  }],
+  ["rust-tail-consumer", rustDirs("rust-tail-producer", "rust-tail-consumer"), "rs-tail-producer", {}, async (c) => { // the consumer is Rust too: an exported tail()
+    await has(c, "/x", "produced");
+    const consumer = api(c.port, "tail-consumer");
+    const ev = await until(async () => { const e = await consumer.json("/"); return e.length && e; }, "the tail event");
+    assert.equal(ev[0].script, "rs-tail-producer"); assert.ok(ev.some((e) => e.logs.some((l) => l.includes("rust producer saw /x"))));
   }],
   ["rust-loader", [ex("rust-loader")], "rust-loader", {}, (c) => has(c, "/?x=21", "42")],
   ["rust-dispatch", rustDirs("rust-dispatch", "dispatch/acme", "dispatch/bob"), "rs-dispatch-platform", {}, async (c) => {
@@ -243,6 +255,9 @@ const cases = [
   ["go-dispatch", ["go-dispatch", "dispatch/acme", "dispatch/bob"], "go-dispatch-platform", {}, async (c) => { await has(c, "/acme/index", "hello from acme"); await has(c, "/bob/pricing", "pricing"); }],
   ["go-do-counter", ["go-do-counter"], "go-do-counter", {}, async (c) => {
     const k = "k" + Date.now(); assert.equal((await c.json("/hit/" + k)).count, 1); assert.equal((await c.json("/hit/" + k)).count, 2); assert.equal((await c.json("/state/" + k)).count, 2);
+  }],
+  ["go-do-facets", ["go-do-facets"], "go-do-facets", {}, async (c) => { // a JS Parent hosts a Child facet; Go calls the Parent
+    assert.equal((await c.json("/a")).facetCount, 1); assert.equal((await c.json("/a")).facetCount, 2); assert.equal((await c.json("/b")).facetCount, 1);
   }],
   ["go-ratelimit-api", ["go-ratelimit-api"], "go-ratelimit-api", {}, async (c) => {
     for (let i = 0; i < 3; i++) assert.equal((await c.get("/?key=" + key)).status, 200);

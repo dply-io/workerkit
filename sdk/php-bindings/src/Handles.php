@@ -239,6 +239,17 @@ class Service extends Handle
     }
 }
 
+/** A dispatch namespace: `->get('acme')` is the customer worker of that name (fetch only; the bridge must list the binding in BRIDGE_DISPATCH). */
+class Dispatch extends Handle
+{
+    protected string $kind = 'dispatch';
+
+    public function get(string $worker): Service
+    {
+        return new Service($this->b, 'dispatch', $this->name, ['worker' => $worker]);
+    }
+}
+
 /** A Durable Object namespace: `->get('room-1')` is the object with that name. */
 class DurableObject extends Handle
 {

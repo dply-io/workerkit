@@ -12,3 +12,5 @@ php workers/examples/php-bindings/php/kv.php                                 # r
 The example's `wrangler.toml` lists the RPC methods the demos call (`BRIDGE_RPC`), the secret the demo reads (`BRIDGE_SECRETS`) and turns D1 exec on for the d1 demo (`BRIDGE_D1_EXEC`, leave it off in production).
 
 Deploy: set `BRIDGE_TOKEN` (a secret, 16+ characters) and edit `BRIDGE_BINDINGS` in `bridge/wrangler.toml`: only the names listed there are reachable. After editing `workers/bridge/bridge.js` run `node workers/js/bundle.mjs php-bindings/bridge`. Reference: `docs/workers/sdk-php-bindings.md`.
+
+PHP as the handler: `php -S 127.0.0.1:8790 workers/examples/php-bindings/php/receiver.php`, then `PHP_URL=http://127.0.0.1:8790/ sh serve.sh`. The bridge's queue consumer, cron trigger (every minute) and tail handler (for `back/`) then call that script; `php/dispatch.php` calls the customer worker in `customer/`. See "Queues, cron and tail" in the reference.

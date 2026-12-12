@@ -15,20 +15,21 @@ import (
 
 // Params is everything the config needs besides the wrangler file.
 type Params struct {
-	Config     *config.Config
-	Script     string            // file name of the bundled ES module, next to the config
-	Wasm       []string          // precompiled WebAssembly modules next to the config, importable as "./<file>"
-	Listen     string            // 127.0.0.1:port workerd serves HTTP on
-	Gateway    string            // host:port of the binding gateway (KV, ...)
-	Token      string            // tenant bearer token workerd injects on every gateway call
-	Name       string            // deploy name: identifies the worker to the alarm gateway
-	DataDir    string            // absolute directory for Durable Object storage (survives redeploys)
-	Hyperdrive map[string]string // binding -> connection string (postgres:// or mysql://)
-	Guard      *HyperdriveGuard  // which database addresses Hyperdrive may reach; nil = anything (local development only)
-	Nonce      string            // returned in X-Dply-Pod on every response, so the host knows whose address it has
-	Internal   string            // secret the host sends to the entry worker's /__dply/ routes
-	Secrets    map[string]string // extra text bindings, never logged
-	Metadata   map[string]string // version metadata (id, tag, timestamp), bound under Config.VersionBinding
+	Config        *config.Config
+	Script        string            // file name of the bundled ES module, next to the config
+	Wasm          []string          // precompiled WebAssembly modules next to the config, importable as "./<file>"
+	Listen        string            // 127.0.0.1:port workerd serves HTTP on
+	Gateway       string            // host:port of the binding gateway (KV, ...)
+	Token         string            // tenant bearer token workerd injects on every gateway call
+	Name          string            // deploy name: identifies the worker to the alarm gateway
+	DataDir       string            // absolute directory for Durable Object storage (survives redeploys)
+	Hyperdrive    map[string]string // binding -> connection string (postgres:// or mysql://)
+	Guard         *HyperdriveGuard  // which database addresses Hyperdrive may reach; nil = anything (local development only)
+	Nonce         string            // returned in X-Dply-Pod on every response, so the host knows whose address it has
+	Internal      string            // secret the host sends to the entry worker's /__dply/ routes
+	Secrets       map[string]string // extra text bindings, never logged
+	LocalOutbound bool              // let fetch() reach loopback and private addresses (WORKERKIT_LOCAL_OUTBOUND=1): local development and tests only
+	Metadata      map[string]string // version metadata (id, tag, timestamp), bound under Config.VersionBinding
 }
 
 // Render returns the config text. It contains the token and secrets: write it 0600.
@@ -55,6 +56,9 @@ func Render(p Params) string {
 			ns = append(ns, fmt.Sprintf("(className = %s, uniqueKey = %s, enableSql = %t)", q(d.Class), q(p.Config.Name+"-"+d.Class), d.SQL))
 		}
 		fmt.Fprintf(&b, "      durableObjectNamespaces = [%s],\n      durableObjectStorage = (localDisk = \"do-disk\"),\n", strings.Join(ns, ", "))
+	}
+	if p.LocalOutbound {
+		b.WriteString("      globalOutbound = \"localnet\",\n")
 	}
 	b.WriteString("      cacheApiOutbound = \"cache\",\n      bindings = [\n")
 	texts := map[string]string{}
@@ -214,6 +218,9 @@ func Render(p Params) string {
 		fmt.Fprintf(&b, "    (name = \"do-disk\", disk = (path = %s, writable = true)),\n", q(p.DataDir))
 	}
 	fmt.Fprintf(&b, "    (name = \"main\", worker = (\n      modules = [(name = \"entry\", esModule = embed \"entry.js\")],\n      compatibilityDate = %s,\n      compatibilityFlags = [\"service_binding_extra_handlers\"],\n      bindings = [(name = \"USER\", service = \"user\"), (name = \"DPLY_INTERNAL\", text = %s), (name = \"DPLY_NONCE\", text = %s)],\n    )),\n", q(p.Config.CompatDate), q(p.Internal), q(p.Nonce))
+	if p.LocalOutbound {
+		b.WriteString("    (name = \"localnet\", network = (allow = [\"public\", \"private\", \"local\"], tlsOptions = (trustBrowserCas = true))),\n")
+	}
 	b.WriteString("  ],\n")
 	if files := ExtensionFiles(p.Config); len(files) > 0 { // wrapped bindings name internal extension modules
 		var mods []string

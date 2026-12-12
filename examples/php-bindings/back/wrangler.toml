@@ -1,3 +1,6 @@
 name = "php-back"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
+
+# every invocation of this worker is handed to the bridge's tail() (and on to PHP when PHP_URL is set)
+tail_consumers = [{ service = "php-bridge" }]

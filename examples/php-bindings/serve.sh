@@ -10,10 +10,12 @@ root=$here/../..
 port=${BRIDGE_PORT:-8787}
 tmp=$(mktemp -d /tmp/wkphp.XXXXXX)   # short: the admin unix socket path has a length limit
 trap 'kill $(jobs -p) 2>/dev/null; rm -rf "$tmp"' EXIT INT TERM
+export WORKERKIT_LOCAL_OUTBOUND=${WORKERKIT_LOCAL_OUTBOUND:-$([ -n "$PHP_URL" ] && echo 1)}   # a local PHP_URL is on loopback, which workerd's fetch refuses by default
 export BRIDGE_TOKEN=${BRIDGE_TOKEN:-local-demo-token-0123456789}
 (cd "$root" && go build -o "$tmp/workerkit" ./cmd/workerkit)
-mkdir "$tmp/app" && cp -R "$here/bridge" "$here/back" "$tmp/app/"
+mkdir "$tmp/app" && cp -R "$here/bridge" "$here/back" "$here/customer" "$root/examples/actors-chat" "$tmp/app/"
 printf 'BRIDGE_TOKEN=%s\nSECRETS_STORE__prod__php_demo_key=a-demo-secret\n' "$BRIDGE_TOKEN" > "$tmp/app/bridge/.dev.vars"
+[ -z "$PHP_URL" ] || printf 'PHP_URL=%s\n' "$PHP_URL" >> "$tmp/app/bridge/.dev.vars"   # PHP receives queue, cron and tail events
 python3 "$root/scripts/fake-openai.py" $((port + 20)) &
 export AI_BASE_URL=http://127.0.0.1:$((port + 20)) AI_API_KEY=fake-key AI_MODEL_MAP='{"*":"local-chat","@cf/baai/bge-base-en-v1.5":"local-embed"}'
 if command -v minio >/dev/null; then

@@ -4,7 +4,7 @@ Tail Workers, the producer, from a Rust Worker (workers-rs). How to build and de
 
 ## Uses
 
-`tail_consumers` to `tail-consumer` (the JS example in examples/tail/consumer; run both).
+`tail_consumers` to `tail-consumer`: the JS example in examples/tail/consumer, or the Rust one in examples/rust-tail-consumer (run either with this).
 
 ## Build and run locally
 
@@ -23,4 +23,4 @@ GET /x, then GET the consumer: its event has `rust producer saw /x`
 
 ## Notes
 
-A Rust worker can be traced like any other. It cannot be the consumer: workers-rs has no `#[event(tail)]`.
+A Rust worker can be traced like any other. It can also be the consumer: see rust-tail-consumer.

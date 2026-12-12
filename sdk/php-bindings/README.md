@@ -12,6 +12,6 @@ $b->d1('DB')->query('select * from users where id = ?', [$id]);
 $b->queue('JOBS')->send(['order' => 42]);
 ```
 
-Reference, security model and the support table: `docs/workers/sdk-php-bindings.md`. Demos: `workers/examples/php-bindings/php`.
+The other direction (queue, cron and tail events posted to a PHP `Receiver`), the security model and the support table: `docs/workers/sdk-php-bindings.md`. Demos: `workers/examples/php-bindings/php`.
 
 Tests: `php tests/BindingsTest.php` (request shapes, no network) and `php tests/LiveTest.php` (starts the example bridge on a real workerd: needs go, python3 and `WORKERD_BIN`; minio on PATH adds R2). `composer test` runs both.

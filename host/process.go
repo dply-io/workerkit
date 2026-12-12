@@ -45,7 +45,7 @@ type proc struct {
 // name. listen is the address workerd serves on and dataDir the directory for Durable Object
 // storage (empty when the worker has none). The config holds the token and secrets.
 func (p *Process) Prepare(w *Worker, gw Gateway, listen, dataDir string) (config string, files map[string][]byte, err error) {
-	par := workerd.Params{Config: w.Cfg, Script: w.Script, Listen: listen, Gateway: gw.Addr, Name: w.Name, Token: gw.Token, Internal: gw.Internal, Nonce: gw.Nonce, DataDir: dataDir}
+	par := workerd.Params{Config: w.Cfg, Script: w.Script, Listen: listen, Gateway: gw.Addr, Name: w.Name, Token: gw.Token, Internal: gw.Internal, Nonce: gw.Nonce, DataDir: dataDir, LocalOutbound: os.Getenv("WORKERKIT_LOCAL_OUTBOUND") == "1"}
 	if p.Secrets != nil {
 		par.Secrets = p.Secrets(w)
 	}

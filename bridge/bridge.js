@@ -13,6 +13,9 @@
 //                    statements (bound params) run.
 //   BRIDGE_READ_TOKEN secret, optional (16+). A second token that may only call the read routes: kv get/list, r2 get/head/list,
 //                    cache get and GET /v1.
+//   BRIDGE_DISPATCH  var. Comma list of dispatch namespace binding names PHP may call a customer worker through (also needs BRIDGE_BINDINGS).
+//                    Anything it reaches is arbitrary customer code: never set it on a public demo.
+//   PHP_URL          var, optional. Where toPhp() posts queue batches, cron ticks and tail events (see below).
 //   BRIDGE_MAX_BODY  var, optional. Largest R2 upload in bytes (default 100 MiB).
 //
 // API: /v1/<kind>/<BINDING>/<op>?..., see docs/workers/sdk-php-bindings.md. Keys, paths and names
@@ -262,6 +265,14 @@ const kinds = {
       async "POST rpc"(b, req, q) { return rpc(this, req, q, doStub(b, q)); },
     },
   },
+  // a dispatch namespace has only get(name): it is told apart by BRIDGE_DISPATCH, not by shape
+  dispatch: {
+    is: (b) => has("get")(b) && !has("put")(b) && !has("idFromName")(b) && !has("run")(b) && !has("create")(b),
+    ops: {
+      async "POST fetch"(b, req, q) { return dispatchFetch(this, b, req, q); },
+      async "GET fetch"(b, req, q) { return dispatchFetch(this, b, req, q); },
+    },
+  },
   ai: {
     is: has("run"),
     ops: {
@@ -390,6 +401,12 @@ function doStub(b, q) {
   if (name.length > 256) throw bad("name over 256 characters");
   return b.get(b.idFromName(name));
 }
+function dispatchFetch(ctx, b, req, q) {
+  if (!list(ctx.env.BRIDGE_DISPATCH).includes(ctx.name)) throw new Fail(403, "dispatch_not_listed", `${ctx.name} is not in BRIDGE_DISPATCH`);
+  const w = need(q, "worker");
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/i.test(w)) throw bad("bad ?worker=");
+  return forward(req, q, b.get(w));
+}
 function browserFetch(b, req, q) {
   if (req.headers.get("upgrade")) throw bad("no WebSocket through the bridge");
   return forward(req, q, b);
@@ -411,6 +428,23 @@ const cacheOps = {
   },
   async "POST delete"(c, req, q) { return ok(await c.delete(cacheUrl(key(q, 2048)))); },
 };
+
+// ---- the other direction: queue(), scheduled() and tail() handlers in the Worker hand their event to PHP.
+// POST PHP_URL with the bridge token as the bearer (the PHP side checks it: Workerkit\\Bindings\\Receiver).
+// No PHP_URL: nothing happens, false. A non-2xx answer throws, so a queue batch is retried. PHP may answer
+// {"retry":[message ids]} to retry only some messages of a batch.
+export async function toPhp(env, type, payload) {
+  if (!env.PHP_URL) return false;
+  const res = await fetch(env.PHP_URL, { method: "POST", headers: { authorization: `Bearer ${env.BRIDGE_TOKEN}`, "content-type": "application/json" }, body: JSON.stringify({ type, ...payload }) });
+  if (!res.ok) throw new Error(`PHP answered ${res.status}`);
+  return await res.json().catch(() => ({}));
+}
+export async function queueToPhp(batch, env) {
+  const r = await toPhp(env, "queue", { queue: batch.queue, messages: batch.messages.map((m) => ({ id: m.id, body: m.body, timestamp: m.timestamp?.getTime?.() ?? null, attempts: m.attempts })) });
+  const retry = new Set(r?.retry ?? []);
+  for (const m of batch.messages) retry.has(m.id) ? m.retry() : m.ack();
+}
+export const tailToPhp = (events, env) => toPhp(env, "tail", { events: events.map((e) => ({ scriptName: e.scriptName, outcome: e.outcome, eventTimestamp: e.eventTimestamp, url: e.event?.request?.url ?? null, status: e.event?.response?.status ?? null, logs: (e.logs ?? []).map((l) => `${l.level}: ${[].concat(l.message).join(" ")}`), exceptions: (e.exceptions ?? []).map((x) => x.message) })) });
 
 const READ_ROUTES = new Set(['kv GET get', 'kv GET list', 'r2 GET get', 'r2 GET head', 'r2 GET list', 'cache GET get']);
 
@@ -434,7 +468,7 @@ export async function bridge(req, env) {
 
     if (kind === undefined || kind === "") {
       const have = exposed.filter((n) => n.startsWith("cache:") || (env[n] !== null && typeof env[n] === "object") || typeof env[n] === "function");
-      return ok({ bindings: have.map((n) => ({ name: n, kind: n.startsWith("cache:") ? "cache" : Object.keys(kinds).find((k) => kinds[k].is(env[n])) ?? "unknown" })) });
+      return ok({ bindings: have.map((n) => ({ name: n, kind: n.startsWith("cache:") ? "cache" : list(env.BRIDGE_DISPATCH).includes(n) ? "dispatch" : Object.keys(kinds).find((k) => kinds[k].is(env[n])) ?? "unknown" })) });
     }
     if (extra.length || !name || !op) throw new Fail(404, "not_found", "use /v1/<kind>/<binding>/<op>");
     const handler = (kind === "cache" ? cacheOps : kinds[kind]?.ops)?.[`${req.method} ${op}`];
