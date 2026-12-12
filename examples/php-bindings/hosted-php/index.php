@@ -67,7 +67,7 @@ li a:hover{border-color:var(--sig)}li b{color:var(--sig);font-family:ui-monospac
 .grid{display:grid;gap:20px;grid-template-columns:1fr 1fr}@media(max-width:800px){.grid{grid-template-columns:1fr}}
 pre{background:#11130f;border:1px solid var(--edge);border-radius:10px;padding:16px;overflow:auto;font:13px/1.5 ui-monospace,monospace;margin:8px 0 0}
 </style></head><body><main>
-<p class="eyebrow">dply base · bindings from PHP</p>
+<p class="eyebrow"><a href="https://base.dply.io/demos" style="text-decoration:none">&larr; All demos</a> · dply base · bindings from PHP</p>
 <?php if (isset($demos[$name])): ?>
 <h1><?= $e($name) ?></h1><p><?= $e($demos[$name]) ?> · ran in <?= $ms ?> ms · <a href="/<?= $e($name) ?>">run again</a> · <a href="/">all demos</a></p>
 <div class="grid"><div><p class="eyebrow">Output</p><pre><?= $e($out) ?></pre></div>

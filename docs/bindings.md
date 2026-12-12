@@ -6,7 +6,7 @@ Runnable samples: `examples/`, each with a `scripts/try-*.sh`.
 
 ## Binding support
 
-Status: **works** (tested against real workerd), **planned**, **stub** (loads, throws "not supported on dply base" when used, so the wrangler config still deploys).
+Status: **works** (tested against real workerd), **planned** (next), **stub** (loads, throws "not supported on dply base" when used, so the wrangler config still deploys).
 
 | Binding | wrangler key | Status | Notes | Page |
 |---|---|---|---|---|
@@ -36,7 +36,7 @@ Status: **works** (tested against real workerd), **planned**, **stub** (loads, t
 | Durable Object facets | `ctx.facets` | works | workerd native; SQLite storage per facet | [durable-objects.md](durable-objects.md#facets) |
 | Worker Loader | `worker_loaders` | works | workerd's dynamic loader, per worker | [worker-loader.md](worker-loader.md) |
 | Dispatch namespaces | `dispatch_namespaces` | works | `<namespace>--<name>` workers of the same org; fetch and RPC | [dispatch-namespaces.md](dispatch-namespaces.md) |
-| Containers, Sandboxes | `containers` | design | pod per container instance after the Kubernetes driver; a declared `[[containers]]` still deploys | [WORKERS.md section 9](../internal/WORKERS.md) |
+| Containers, Sandboxes | `containers` | design | pod per container instance after the Kubernetes driver; a declared `[[containers]]` still deploys | [unsupported.md](unsupported.md) |
 | Vectorize, Images, Media, Stream, Pipelines, AI Search, mTLS, VPC, legacy blobs | `vectorize`, `images`, `media`, `stream`, `pipelines`, `ai_search`, `mtls_certificates`, `vpc_services`, `blobs` | stub | deploys; throws "not supported on dply base" when used (same as OpenOrange) | [unsupported.md](unsupported.md) |
 
 
