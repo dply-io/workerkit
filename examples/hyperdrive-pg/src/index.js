@@ -197,7 +197,7 @@ async function load(){const r=await call("GET","/notes");if(!r||!Array.isArray(r
 $("#info").onclick=()=>call("GET","/",null,{accept:"application/json"});
 $("#nf").onsubmit=async(e)=>{e.preventDefault();const r=await call("POST","/notes",JSON.stringify({text:$("#text").value}),{"content-type":"application/json"});if(r&&r.ok)load();};
 $("#reload").onclick=load;
-</script></body></html>
+</script><script>(function(){var h=location.hostname;if(h.slice(-21)!==".workers.base.dply.io")return;var a=document.createElement("a");a.href="https://base.dply.io/demos";a.innerHTML="&larr; All demos";a.style.cssText="display:block;padding:9px 16px;background:#0d0e10;border-bottom:1px solid #1f2226;color:#c6ff3d;font:500 13px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;text-decoration:none";document.body.insertBefore(a,document.body.firstChild)})();</script></body></html>
 `;
 const HTML = { headers: { "content-type": "text/html; charset=utf-8" } };
 

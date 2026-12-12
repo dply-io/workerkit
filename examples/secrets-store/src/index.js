@@ -89,7 +89,7 @@ async function call(method,path,body,headers){
 $("#go").onclick=async()=>{const r=await call("GET","/",null,{accept:"application/json"});if(!r||!r.json||!r.json.length)return;const j=r.json;
   $("#rows").innerHTML=[["binding",esc(j.binding)],["length",j.length+" characters"],["SHA-256 (first 8 hex)",esc(j.hash_prefix)],["value","never returned"]].map((x)=>'<tr><th scope="row">'+x[0]+'</th><td class="mono">'+x[1]+'</td></tr>').join("");
   $("#tbl").hidden=false;$("#how").hidden=false;};
-</script></body></html>
+</script><script>(function(){var h=location.hostname;if(h.slice(-21)!==".workers.base.dply.io")return;var a=document.createElement("a");a.href="https://base.dply.io/demos";a.innerHTML="&larr; All demos";a.style.cssText="display:block;padding:9px 16px;background:#0d0e10;border-bottom:1px solid #1f2226;color:#c6ff3d;font:500 13px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;text-decoration:none";document.body.insertBefore(a,document.body.firstChild)})();</script></body></html>
 `;
 const HTML = { headers: { "content-type": "text/html; charset=utf-8" } };
 

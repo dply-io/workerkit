@@ -101,7 +101,7 @@ $("#batch").onclick=async()=>{await call("POST","/batch");};
 $("#fail").onclick=()=>call("POST","/fail");
 $("#rows").onclick=async(e)=>{const b=e.target.closest("button");if(b&&b.dataset.d){const r=await call("DELETE","/users/"+b.dataset.d);if(r&&r.ok)load();}};
 load();
-</script></body></html>
+</script><script>(function(){var h=location.hostname;if(h.slice(-21)!==".workers.base.dply.io")return;var a=document.createElement("a");a.href="https://base.dply.io/demos";a.innerHTML="&larr; All demos";a.style.cssText="display:block;padding:9px 16px;background:#0d0e10;border-bottom:1px solid #1f2226;color:#c6ff3d;font:500 13px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;text-decoration:none";document.body.insertBefore(a,document.body.firstChild)})();</script></body></html>
 `;
 const HTML = { headers: { "content-type": "text/html; charset=utf-8" } };
 

@@ -95,7 +95,7 @@ $("#cf").onsubmit=async(e)=>{e.preventDefault();const r=await call("GET",$("#c")
   const hit=r.headers.get("x-source")==="cache";$("#src").textContent=hit?"cache (hit)":"origin (miss)";$("#calls").textContent=r.headers.get("x-origin-calls");$("#body").textContent=r.text.trim();
   note((hit?"HIT  ":"MISS ")+$("#c").value+"?n="+$("#n").value);};
 $("#evict").onclick=async()=>{const r=await call("DELETE",$("#c").value+"?n="+encodeURIComponent($("#n").value));if(r)note("EVICT "+$("#c").value+"?n="+$("#n").value+" -> "+r.text.trim());};
-</script></body></html>
+</script><script>(function(){var h=location.hostname;if(h.slice(-21)!==".workers.base.dply.io")return;var a=document.createElement("a");a.href="https://base.dply.io/demos";a.innerHTML="&larr; All demos";a.style.cssText="display:block;padding:9px 16px;background:#0d0e10;border-bottom:1px solid #1f2226;color:#c6ff3d;font:500 13px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;text-decoration:none";document.body.insertBefore(a,document.body.firstChild)})();</script></body></html>
 `;
 const HTML = { headers: { "content-type": "text/html; charset=utf-8" } };
 
