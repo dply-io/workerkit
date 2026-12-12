@@ -8,6 +8,10 @@ PHP / Laravel  --HTTPS + bearer token-->  bridge Worker  --bindings-->  KV, R2, 
 
 Source: bridge `workers/bridge/bridge.js` (one file, no imports; tests `node --test workers/bridge/bridge.test.mjs`), client `sdk/php-bindings`, a deployable example with a demo script per binding `examples/php-bindings`.
 
+## Try it live
+
+https://php-bindings-demo-vo3tc4.on-dply.live runs the scripts in `examples/php-bindings/php` against a hosted bridge (`demo-php-bridge`) and shows each one's output beside its source: KV, D1, queues, cache, Durable Objects, workflows, rate limit and analytics. The app is `examples/php-bindings/hosted-php`, a small PHP container on dply Edge.
+
 ## Set up the bridge
 
 Copy `examples/php-bindings/bridge` (its `wrangler.toml` lists every binding; keep the ones you use), or add the bridge to your own Worker: `export { default } from "./bridge.js"`, or call `bridge(request, env)` from your `fetch` for the paths under `/v1`.
@@ -97,7 +101,7 @@ For other languages: `/v1/<kind>/<BINDING>/<op>`, JSON answers `{"ok":true,"valu
 | Binding | PHP | Notes |
 |---|---|---|
 | KV, R2, Cache, Queues (send), Service fetch and RPC, Durable Objects (fetch, RPC), AI, Analytics Engine, Rate limit, Secrets Store, Workflows | works | verified by `tests/LiveTest.php` against workerd (R2 on minio). |
-| D1 | works with a database behind the engine | needs libSQL sqld locally; the bridge's D1 mapping is tested in Node against SQLite, the PHP side by request shape. |
+| D1 | works with a database behind the engine | needs libSQL sqld locally; the bridge's D1 mapping is tested in Node against SQLite; `d1.php` also runs against hosted D1 (the live demo). |
 | Send Email | works with SMTP | needs `SMTP_URL` on the engine; without it the call reports a clear `binding_error`. |
 | Browser | partial | plain HTTP only; the DevTools WebSocket needs a Worker in between. Needs Chromium behind the engine. |
 | Vectorize | untested | generic pass-through; no local backend to run it against. |
