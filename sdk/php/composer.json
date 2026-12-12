@@ -1,0 +1,9 @@
+{
+  "name": "workerkit/actors",
+  "description": "PHP client for workerkit actors: call actions and send to queues over HTTP.",
+  "type": "library",
+  "license": "Apache-2.0",
+  "require": { "php": ">=8.1", "ext-curl": "*", "ext-json": "*" },
+  "autoload": { "psr-4": { "Workerkit\\Actors\\": "src/" } },
+  "scripts": { "test": "php tests/ClientTest.php" }
+}

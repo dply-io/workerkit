@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ai-agent · workerkit</title>
+<meta name="description" content="An AI agent as an actor: it remembers, and it calls tools in a loop.">
+<style>
+:root{--bg:#08090a;--card:#0d0e10;--fg:#ececef;--muted:#8a8f99;--border:#1f2226;--edge:#343840;--signal:#c6ff3d;--ink:#0a0b08;--warn:#ffb224;--danger:#ff6b5e;--accent:#c6ff3d;--r:2px;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;color-scheme:dark}
+@media(prefers-color-scheme:light){:root{--bg:#f5f5f2;--card:#fff;--fg:#14151a;--muted:#5d626b;--border:#dcdde0;--edge:#b4b8bf;--accent:#3d6300;--warn:#8f5a00;--danger:#bf2517;color-scheme:light}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:22px 22px;min-height:100vh;display:flex;flex-direction:column}
+.wrap{width:100%;max-width:70rem;margin:0 auto;padding:0 1.25rem}
+.top{border-bottom:1px solid var(--border);background:var(--bg)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;align-items:baseline;padding-top:.8rem;padding-bottom:.8rem}
+.brand{font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.brand b{color:var(--accent);font-weight:600}
+.brand i{color:var(--edge);font-style:normal;margin:0 .35em}
+.tag{color:var(--muted);font-size:13px}
+main{flex:1;padding-top:2rem;padding-bottom:2.5rem}
+h1{font-size:1.7rem;line-height:1.2;letter-spacing:-.01em;margin:0 0 .6rem;font-weight:600}
+.lede{color:var(--muted);max-width:44rem;margin:0 0 1.6rem}
+.lede code,.card code,li code{font:12.5px var(--mono);color:var(--fg);background:var(--bg);border:1px solid var(--border);padding:0 .3em;border-radius:var(--r)}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1rem;align-items:start}
+.grid.one{grid-template-columns:minmax(0,1fr)}
+@media(max-width:58rem){.grid{grid-template-columns:minmax(0,1fr)}}
+.stack{display:grid;gap:1rem;min-width:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1rem;min-width:0}
+.card>h2{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 .8rem}
+label,.lbl{display:block;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 .3rem}
+input,textarea,select{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--edge);border-radius:var(--r);padding:.5rem .6rem;font:14px var(--sans)}
+textarea{resize:vertical;min-height:4.5rem}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7}
+:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+button,.btn{font:600 13px var(--sans);padding:.5rem .95rem;border:1px solid var(--edge);border-radius:var(--r);background:transparent;color:var(--fg);cursor:pointer;text-decoration:none;display:inline-block}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--signal);border-color:var(--signal);color:var(--ink)}
+button.primary:hover{filter:brightness(1.08)}
+button.danger{color:var(--danger);border-color:var(--danger)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;margin-bottom:.8rem}
+.row>div{flex:1 1 9rem;min-width:0}
+.row>.fit{flex:0 0 auto}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.2rem}
+pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:.7rem;white-space:pre-wrap;word-break:break-word;overflow:auto;max-height:22rem;color:var(--fg)}
+pre.empty{color:var(--muted)}
+.muted{color:var(--muted)}
+.pill{display:inline-block;font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--edge);border-radius:var(--r);padding:1px 7px;color:var(--muted)}
+.pill.ok{color:var(--accent);border-color:var(--accent)}
+.pill.warn{color:var(--warn);border-color:var(--warn)}
+.pill.bad{color:var(--danger);border-color:var(--danger)}
+.note{border:1px solid var(--border);border-left:2px solid var(--warn);padding:.55rem .75rem;margin:.8rem 0 0;font-size:13.5px;color:var(--muted);border-radius:var(--r)}
+.note.bad{border-left-color:var(--danger)}
+.note[hidden]{display:none}
+.note b{color:var(--fg)}
+.big{font:600 3.2rem/1 var(--mono);color:var(--accent);letter-spacing:-.02em}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:.4rem}
+.list li{border:1px solid var(--border);border-radius:var(--r);padding:.45rem .65rem;background:var(--bg);overflow-wrap:anywhere}
+.list li small{font:11px var(--mono);color:var(--muted);margin-right:.5rem}
+.how{margin:1.6rem 0 0;color:var(--muted);font-size:13.5px;max-width:48rem}
+.how h2{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;margin:0 0 .5rem}
+.how ul{margin:0;padding-left:1.1rem}
+footer{border-top:1px solid var(--border);background:var(--bg)}
+footer .wrap{padding-top:.9rem;padding-bottom:.9rem;font:12px var(--mono);letter-spacing:.04em;color:var(--muted);display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+footer a{color:var(--muted)}
+footer a:hover{color:var(--accent)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><span class="brand">workerkit<i>/</i><b>ai-agent</b></span><span class="tag">An AI agent as an actor: it remembers, and it calls tools in a loop.</span></div></header>
+<main class="wrap">
+<h1>An agent with memory and three tools</h1>
+<p class="lede">Each agent key is one actor that stores its whole conversation and a notepad in SQLite. When you ask something, it asks the model, runs any tools the model calls (<code>add</code>, <code>remember</code>, <code>recall</code>), feeds the results back, and repeats up to five rounds before answering. Try <em>"add 2 and 40, then remember the answer"</em>, then later <em>"what did you remember?"</em>.</p>
+<div class="grid">
+  <div class="stack">
+    <section class="card">
+      <h2>Ask the agent</h2>
+      <div class="row">
+        <div><label for="token">Agent token</label><input id="token" type="password" autocomplete="off" placeholder="the worker's AGENT_TOKEN"></div>
+        <div><label for="key">Agent key</label><input id="key" value="ann" maxlength="40" autocomplete="off"></div>
+      </div>
+      <p class="muted" style="margin:-.3rem 0 .8rem;font-size:12.5px">The token is kept in this tab's sessionStorage only and sent as <code>Authorization: Bearer</code> on every request. Without the worker's <code>AGENT_TOKEN</code> set, the agent refuses everything.</p>
+      <form id="f">
+        <label for="q">Your message</label>
+        <textarea id="q" maxlength="2000">add 2 and 40, then remember the answer</textarea>
+        <div class="acts" style="margin-top:.6rem">
+          <button class="primary" id="ask" type="submit">Ask</button>
+          <button id="hist" type="button">Show conversation</button>
+        </div>
+      </form>
+      <div id="note" class="note" hidden></div>
+    </section>
+    <section class="card"><h2>Conversation</h2><ul class="list" id="out" aria-live="polite"><li class="muted">nothing yet</li></ul></section>
+  </div>
+  <section class="card"><h2>Wire: last request and raw response</h2><pre id="wire" class="empty">Ask something to see the request. The token is masked here.</pre></section>
+</div>
+<section class="how"><h2>How it works</h2><ul>
+<li><code>ask(text)</code> returns <code>{answer, steps}</code>; each step is <code>{tool, args, result}</code>. <code>history()</code> returns the stored messages (user, assistant, tool).</li>
+<li>The model runs through the worker's <code>ai</code> binding: any OpenAI-compatible endpoint that supports tool calling, set on the engine as <code>AI_BASE_URL</code>, <code>AI_API_KEY</code> and <code>AI_MODEL_MAP</code>.</li>
+</ul></section>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const pretty = (d) => (typeof d === "string" ? d : JSON.stringify(d, null, 2));
+// call() makes a real request to this worker and shows it, with the raw response, in the Wire panel.
+// opts: body (object -> JSON, string -> as is), headers, quiet (do not touch the panel)
+async function call(method, path, opts = {}) {
+  const init = { method, headers: { ...(opts.headers || {}) } };
+  let sent = "";
+  if (opts.body !== undefined) {
+    if (typeof opts.body === "string") init.body = sent = opts.body;
+    else { init.body = sent = JSON.stringify(opts.body); init.headers["content-type"] = "application/json"; }
+  }
+  const shown = Object.entries(init.headers).map(([k, v]) => k + ": " + (/^authorization$/i.test(k) ? "Bearer ••••••••" : v)).join("\n");
+  const req = method + " " + path + (shown ? "\n" + shown : "") + (sent ? "\n\n" + sent : "");
+  const t0 = performance.now();
+  let res, text;
+  try { res = await fetch(path, init); text = await res.text(); }
+  catch (e) { if (!opts.quiet) wire(req, "network error: " + e.message); throw e; }
+  let data = text;
+  try { data = JSON.parse(text); } catch {}
+  if (!opts.quiet) wire(req, "← " + res.status + " " + res.statusText + " · " + Math.round(performance.now() - t0) + " ms\n" + (text ? pretty(data) : "(empty body)"));
+  return { status: res.status, ok: res.ok, data, text, res };
+}
+function wire(req, res) {
+  const w = $("#wire");
+  if (!w) return;
+  w.classList.remove("empty");
+  w.textContent = req + "\n\n" + res;
+}
+// actor RPC over HTTP: POST /actors/<name>/<json key>/action/<action> {"args":[...]}
+const actorPath = (name, key) => "/actors/" + name + "/" + encodeURIComponent(JSON.stringify([key]));
+const act = (name, key, action, args = [], opts = {}) => call("POST", actorPath(name, key) + "/action/" + action, { ...opts, body: { args } });
+const showNote = (id, msg, bad) => { const n = $(id); n.hidden = !msg; n.className = "note" + (bad ? " bad" : ""); n.innerHTML = msg || ""; };
+const busy = (btn, on) => { btn.disabled = on; };
+const rid = () => Math.random().toString(36).slice(2, 6);
+$("#token").value = sessionStorage.getItem("agentToken") || "";
+$("#token").oninput = () => sessionStorage.setItem("agentToken", $("#token").value);
+const key = () => $("#key").value.trim() || "ann";
+const hdr = () => ({ authorization: "Bearer " + $("#token").value });
+const li = (cls, html) => `<li${cls ? ` style="${cls}"` : ""}>${html}</li>`;
+function fail(r) {
+  if (r.status === 401) return showNote("#note", "<b>Unauthorized.</b> Enter this worker's <code>AGENT_TOKEN</code> above (set in <code>.dev.vars</code> locally, or as a secret when deployed).", true);
+  const msg = r.data?.error?.message || r.text;
+  showNote("#note", "<b>The request failed</b> (" + r.status + "): " + esc(String(msg).slice(0, 300)) + "<br>The model call needs the <code>ai</code> binding backed by an OpenAI-compatible endpoint that supports tool calling (<code>AI_BASE_URL</code>, <code>AI_API_KEY</code>, <code>AI_MODEL_MAP</code> on the engine).", true);
+}
+function bubble(m) {
+  if (m.role === "user") return li("border-color:var(--accent)", `<small>you</small>${esc(m.content)}`);
+  if (m.role === "tool") return li("", `<small>tool result</small><code>${esc(m.content)}</code>`);
+  const calls = (m.tool_calls || []).map((c) => `<code>${esc(c.function.name)}(${esc(c.function.arguments)})</code>`).join(" ");
+  return li("", `<small>agent</small>${esc(m.content || "")}${calls ? (m.content ? "<br>" : "") + "calls " + calls : ""}`);
+}
+$("#f").onsubmit = async (e) => {
+  e.preventDefault(); showNote("#note", ""); busy($("#ask"), true);
+  const text = $("#q").value.trim();
+  try {
+    const r = await act("agent", key(), "ask", [text], { headers: hdr() });
+    if (!r.data?.ok) return fail(r);
+    const { answer, steps } = r.data.value;
+    const out = $("#out"); if (out.firstElementChild?.classList.contains("muted")) out.innerHTML = "";
+    out.insertAdjacentHTML("beforeend", bubble({ role: "user", content: text }) + steps.map((s) => li("", `<small>tool</small><code>${esc(s.tool)}(${esc(JSON.stringify(s.args))})</code> &rarr; <code>${esc(JSON.stringify(s.result))}</code>`)).join("") + bubble({ role: "assistant", content: answer }));
+  } catch (err) { showNote("#note", "network error: " + esc(err.message), true); } finally { busy($("#ask"), false); }
+};
+$("#hist").onclick = async () => {
+  showNote("#note", "");
+  const r = await act("agent", key(), "history", [], { headers: hdr() });
+  if (!r.data?.ok) return fail(r);
+  $("#out").innerHTML = r.data.value.length ? r.data.value.map(bubble).join("") : '<li class="muted">this agent has no conversation yet</li>';
+};
+</script>
+
+</main>
+<footer><div class="wrap"><span>ai-agent</span><a href="https://github.com/dply-io/workerkit">workerkit · open source</a></div></footer>
+</body>
+</html>

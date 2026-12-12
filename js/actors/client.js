@@ -27,7 +27,7 @@ export function createClient(url, { fetch: fetchFn, WebSocket: WS, token } = {})
     const action = (a, ...args) => post(`${root}/action/${encodeURIComponent(a)}`, { args, input, create });
     const own = {
       name, key, action,
-      send: (queue, body, { wait } = {}) => post(`${root}/queue/${encodeURIComponent(queue)}`, { body, wait }),
+      send: (queue, body, { wait } = {}) => post(`${root}/queue/${encodeURIComponent(queue)}`, { body, wait, create }),
       connect: (params) => connect(`${root}/connect`, params),
     };
     return new Proxy(own, {

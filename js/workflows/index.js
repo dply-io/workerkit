@@ -30,7 +30,7 @@ export function workflow(fn, opts = {}) {
       clearTimer(id) { q(c, "DELETE FROM _wk_wf_timer WHERE id = ?", id); }, // the alarm row can't be cancelled; a stale wake is ignored
       async takeQueue(name, count) {
         const msgs = (await c.queue.next(name, { count })) ?? [];
-        return [].concat(msgs).map((m) => ({ id: m.id, body: m.body }));
+        return [].concat(msgs).map((m) => ({ id: m.id, body: m.body, complete: m.complete })); // complete() answers a sender that used send({wait})
       },
     };
   }

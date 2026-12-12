@@ -1,6 +1,8 @@
 // GET /eval -> unsafe_eval; GET /run?x=21 -> a worker loaded from a string at runtime; GET /vectors -> the Vectorize stub throws.
 export default {
   async fetch(req, env) {
+    // a browser navigating to / gets the demo page; any other client (curl, fetch) gets the API
+    if (req.method === "GET" && new URL(req.url).pathname === "/" && (req.headers.get("accept") ?? "").includes("text/html")) return env.ASSETS.fetch(req);
     const url = new URL(req.url);
     if (url.pathname === "/run") {
       const worker = env.LOADER.get("doubler-v1", () => ({

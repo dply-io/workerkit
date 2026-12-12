@@ -6,3 +6,6 @@ compatibility_date = "2025-01-01"
 name = "EMAIL"
 # allowed_destination_addresses = ["you@example.com"]   # restrict who this binding may mail
 # allowed_sender_addresses = ["hello@example.com"]
+
+[assets]
+directory = "./public"

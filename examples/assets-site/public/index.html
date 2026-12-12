@@ -1,4 +1,20 @@
 <!doctype html>
-<title>home</title>
-<link rel="stylesheet" href="/app.css">
-<h1>Assets on dply base</h1>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>assets-site · workerkit demo</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/app.css"></head><body>
+<header><div class="w"><p class="tag">workerkit demo &middot; assets-site</p><h1>Static files and a Worker, together</h1><p class="lead">Files in a folder are served straight from the host; only what is not a file wakes the Worker.</p><p class="chips" aria-label="Pages"><span><a href="/">home</a></span><span><a href="/about">about</a></span><span><a href="/docs/">docs</a></span></p></div></header>
+<main class="w">
+<section class="panel" aria-labelledby="h-what"><h2 id="h-what">What this shows</h2>
+<p>This page, its stylesheet and the other pages are plain files in the <code>public/</code> folder, listed by <code>[assets]</code> in <code>wrangler.toml</code>. The host serves them without starting the Worker. The Worker only answers what is <em>not</em> a file (<code>/api/hello</code>) and can read the files itself through its <code>ASSETS</code> binding.</p>
+<p>Two small text files change the rules: <code>_headers</code> adds response headers to <code>/app.css</code>, and <code>_redirects</code> sends <code>/old-about</code> to <code>/about</code> (301) and <code>/blog/*</code> to <code>/docs/*</code> (302). Try each below.</p></section>
+<section class="panel" aria-labelledby="h-t"><h2 id="h-t">Try it</h2>
+<div class="row" style="margin-top:0"><button type="button" data-p="/about" class="ghost">A static file: /about</button><button type="button" data-p="/app.css" class="ghost">Headers rule: /app.css</button></div>
+<div class="row"><button type="button" data-p="/old-about" class="ghost">301 redirect: /old-about</button><button type="button" data-p="/blog/" class="ghost">302 redirect: /blog/</button></div>
+<div class="row"><button type="button" data-p="/api/hello">Worker route: /api/hello</button><button type="button" data-p="/from-assets">Worker reads assets: /from-assets</button><button type="button" data-p="/nothing-here" class="ghost">A miss: /nothing-here</button></div>
+<p class="muted" style="margin-top:12px">A miss falls through to the Worker, which answers 404. Set <code>not_found_handling</code> in <code>wrangler.toml</code> to serve <code>404.html</code> (or a single-page app) instead.</p></section>
+<section class="panel" aria-labelledby="h-io"><h2 id="h-io">Request and response</h2>
+<pre id="req" aria-label="Last request">No request yet. Use a button above.</pre>
+<pre id="res" aria-live="polite" aria-label="Last response"></pre></section>
+</main>
+<footer><div class="w"><a href="https://github.com/dply-io/workerkit">workerkit &middot; open source</a></div></footer>
+<script src="/app.js"></script>
+<script>document.querySelectorAll("[data-p]").forEach((b)=>b.onclick=()=>call("GET",b.dataset.p));</script>
+</body></html>

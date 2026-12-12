@@ -53,5 +53,4 @@ Make them idempotent.
 the thin actor layer: history in `_wk_wf_run`, timers via `c.schedule.at(ts, "__wf_wake", id)`, resume on
 `onWake` and `onQueue`.
 
-Not provided: `ctx.cron` (Rivet has `c.cron.every` on the actor, not on the workflow context; use the
-actor's own cron to enqueue work).
+Not provided: `ctx.cron` on the workflow context. Use the actor's own `c.cron.every` to enqueue work for it.

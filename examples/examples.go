@@ -28,25 +28,30 @@ type Example struct {
 }
 
 // entries names, for a multi-worker example, the member a visitor starts at (deployed last).
-var entries = map[string]string{"services": "front", "dispatch": "platform", "tail": "producer"}
+var entries = map[string]string{"services": "front", "dispatch": "platform", "tail": "producer", "multi-worker": "api"}
 
 var descriptions = map[string]string{
-	"kv-counter":      "Counts requests in a KV namespace and greets with a variable.",
-	"kv-notes":        "A small notes API on KV: get, put, list and delete.",
-	"r2-files":        "Upload, list and download files in an R2 bucket.",
-	"d1-users":        "A users table in a D1 database (SQL from a Worker).",
-	"actors-chat":     "A chat room as an actor (@workerkit/actors): SQLite history, a live message event, a welcome timer.",
-	"actors-workflow": "An order as a durable workflow (@workerkit/workflows: step, sleep, queue wait) beside a Durable Streams log (@workerkit/streams).",
-	"do-counter":      "Durable Objects with SQLite storage, alarms and WebSockets.",
-	"queue-jobs":      "A queue producer and consumer with batches, retries and a dead-letter queue.",
-	"cron-ticker":     "A Cron Trigger that runs every minute.",
-	"env-secrets":     "Reads variables and secrets from the environment.",
-	"do-facets":       "Durable Object facets: one object class hosting several named sub-objects, each with its own SQLite.",
-	"send-email":      "Sends mail through the send_email binding (a simple message and a raw MIME one).",
-	"workflow-demo":   "A Workflow: durable steps with sleeps and retries, started from a request.",
-	"services":        "Two workers: front calls back by fetch and by RPC (service bindings). Deploys svc-back and svc-front.",
-	"dispatch":        "A platform worker that runs each customer's own worker by name. Deploys customers--acme, customers--bob and dispatch-platform.",
-	"tail":            "A producer worker whose every invocation is reported to a consumer's tail() handler. Deploys tail-consumer and tail-producer.",
+	"kv-counter":       "Counts requests in a KV namespace and greets with a variable.",
+	"kv-notes":         "A small notes API on KV: get, put, list and delete.",
+	"r2-files":         "Upload, list and download files in an R2 bucket.",
+	"d1-users":         "A users table in a D1 database (SQL from a Worker).",
+	"actors-chat":      "A chat room as an actor (@workerkit/actors): SQLite history, a live message event, a welcome timer.",
+	"actors-workflow":  "An order as a durable workflow (@workerkit/workflows: step, sleep, queue wait) beside a Durable Streams log (@workerkit/streams).",
+	"hello-actor":      "The smallest actor (@workerkit/actors): a greeting log in SQLite, called by RPC.",
+	"realtime-cursors": "Multiplayer cursors: one actor per room, a WebSocket per visitor, the JS client in the page.",
+	"ai-agent":         "An AI agent as an actor: one per key, conversation and notes in SQLite, tool calling through the ai binding.",
+	"actors-guide":     "Every sample in the actors docs: state, events, schedules, SQLite, queues, workflows and a Durable Streams log (run by scripts/actors-guide-check.mjs). Set an ACTORS_API_TOKEN secret first: without it every /actors call answers 401.",
+	"do-counter":       "Durable Objects with SQLite storage, alarms and WebSockets.",
+	"queue-jobs":       "A queue producer and consumer with batches, retries and a dead-letter queue.",
+	"cron-ticker":      "A Cron Trigger that runs every minute.",
+	"env-secrets":      "Reads variables and secrets from the environment.",
+	"do-facets":        "Durable Object facets: one object class hosting several named sub-objects, each with its own SQLite.",
+	"send-email":       "Sends mail through the send_email binding (a simple message and a raw MIME one).",
+	"workflow-demo":    "A Workflow: durable steps with sleeps and retries, started from a request.",
+	"services":         "Two workers: front calls back by fetch and by RPC (service bindings). Deploys svc-back and svc-front.",
+	"dispatch":         "A platform worker that runs each customer's own worker by name. Deploys customers--acme, customers--bob and dispatch-platform.",
+	"multi-worker":     "Three workers: service bindings (default and named entrypoint with props), a queue one produces and another consumes, and a Workflow. Deploys mw-notify, mw-store and mw-api.",
+	"tail":             "A producer worker whose every invocation is reported to a consumer's tail() handler. Deploys tail-consumer and tail-producer.",
 }
 
 var (

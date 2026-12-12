@@ -302,6 +302,8 @@ test("the client, with app.fetch as its fetch: actions, handles, errors, queues"
   await assert.rejects(h.nope(), (e) => e instanceof ActorError && e.code === "no_way");
   await assert.rejects(client.room.get("fresh").inc(1), (e) => e.code === "actor_not_found");
   assert.equal(await client.room.get("a").inc(1), 6);
+  await assert.rejects(client.room.get("fresh").send("jobs", 1), (e) => e.code === "actor_not_found"); // get() never creates, not even by send
+  assert.equal(await client.room.get("a").send("jobs", 1, { wait: 500 }), "done");
   assert.equal(await h.then, undefined); // handles are not thenables
 });
 

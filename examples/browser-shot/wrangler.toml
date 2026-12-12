@@ -4,3 +4,8 @@ compatibility_date = "2025-01-01"
 
 [browser]
 binding = "BROWSER"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true   # GET / answers the API too, so the worker decides: a browser gets the page

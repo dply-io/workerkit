@@ -83,3 +83,19 @@ test("cancel, failure status and a diverged history reported as blocked", async 
   assert.equal(c3.events.at(-1)[1].status, "blocked");
   assert.equal(v2.actions.status(c3).status, "blocked");
 });
+
+test("complete() on a queue message reaches the actor's queue message (a sender using send({wait}) gets its answer)", async () => {
+  const def = workflow(async (ctx) => {
+    const m = await ctx.queue.next("jobs");
+    m.complete({ got: m.body });
+    return "done";
+  });
+  const c = stub();
+  const answers = [];
+  await boot(def, c);
+  await def.actions.start(c);
+  c.queues.set("jobs", [{ id: "7", body: "x", complete: (v) => answers.push(v) }]);
+  await def.onQueue(c, "jobs");
+  assert.deepEqual(answers, [{ got: "x" }]);
+  assert.equal(def.actions.status(c).status, "completed");
+});

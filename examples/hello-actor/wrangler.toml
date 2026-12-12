@@ -1,0 +1,14 @@
+name = "hello-actor"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[[durable_objects.bindings]]
+name = "ACTORS"
+class_name = "Actor"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Actor"]
+
+[assets]
+directory = "./public"

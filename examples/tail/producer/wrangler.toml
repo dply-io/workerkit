@@ -4,3 +4,11 @@ compatibility_date = "2025-01-01"
 
 # every invocation of this worker is reported to tail-consumer's tail() handler
 tail_consumers = [{ service = "tail-consumer" }]
+
+# the page reads the consumer's recorded events through this binding (GET /events)
+[[services]]
+binding = "CONSUMER"
+service = "tail-consumer"
+
+[assets]
+directory = "./public"

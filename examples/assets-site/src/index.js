@@ -6,7 +6,9 @@ export default {
     if (url.pathname === "/api/hello") return Response.json({ hello: "from the worker" });
     if (url.pathname === "/from-assets") {
       const res = await env.ASSETS.fetch(new Request(new URL("/about", url)));
-      return new Response(`the worker fetched /about from its assets: ${(await res.text()).trim()}\n`);
+      const html = await res.text();
+      const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? "";
+      return new Response(`the worker fetched /about from its assets: ${res.status}, ${html.length} bytes, title "${title}"\n`);
     }
     return new Response("worker: not found\n", { status: 404 });
   },

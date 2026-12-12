@@ -193,7 +193,7 @@ export function createEngine(host, fn, opts = {}) {
       const names = o.names ?? [name];
       const e = entry(k, { type: "queue", name, status: "waiting", deadline: o.timeout == null ? undefined : host.now() + o.timeout });
       const shape = (msgs) => {
-        const ms = msgs.map((m) => ({ ...m, complete: (v) => host.completeQueue?.(m.id, m.name, v) }));
+        const ms = msgs.map((m) => ({ ...m, complete: (v) => (m.complete ? m.complete(v) : host.completeQueue?.(m.id, m.name, v)) }));
         return batch || o.count != null ? ms : ms[0];
       };
       if (e.status === "completed") return shape(e.messages);
@@ -202,7 +202,7 @@ export function createEngine(host, fn, opts = {}) {
       const msgs = [];
       for (const q of names) {
         if (msgs.length >= count) break;
-        for (const m of await host.takeQueue(q, count - msgs.length)) msgs.push({ id: m.id, name: q, body: m.body });
+        for (const m of await host.takeQueue(q, count - msgs.length)) msgs.push({ id: m.id, name: q, body: m.body, complete: m.complete });
       }
       if (msgs.length || (e.deadline != null && host.now() >= e.deadline)) {
         e.status = "completed"; e.messages = msgs;

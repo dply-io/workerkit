@@ -1,0 +1,5 @@
+# Rust SDK and examples. The Go module in this directory is separate; this workspace only keeps
+# every Rust build output in workers/target (outside examples/, which Go embeds whole).
+[workspace]
+resolver = "2"
+members = ["sdk/rust", "examples/rust-chat-cli", "examples/rust-http-backend"]

@@ -347,6 +347,7 @@ export function setup({ use, binding = "ACTORS", fetch: userFetch } = {}) {
 
     async opQueue(request, name, key, qname) {
       const b = await request.json().catch(() => ({}));
+      if (b.create === false && !this.isCreated()) return bad(404, "actor_not_found", "actor not found");
       const c = await this.boot({ name, key });
       const id = this.sql.exec("INSERT INTO _wk_queue (name, body, at) VALUES (?, ?, ?) RETURNING id", qname, JSON.stringify(b.body ?? null), Date.now()).one().id;
       let waiting = null;

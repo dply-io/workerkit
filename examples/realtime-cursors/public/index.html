@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>realtime-cursors · workerkit</title>
+<meta name="description" content="Multiplayer cursors: one actor per room, one WebSocket per visitor.">
+<style>
+:root{--bg:#08090a;--card:#0d0e10;--fg:#ececef;--muted:#8a8f99;--border:#1f2226;--edge:#343840;--signal:#c6ff3d;--ink:#0a0b08;--warn:#ffb224;--danger:#ff6b5e;--accent:#c6ff3d;--r:2px;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace;color-scheme:dark}
+@media(prefers-color-scheme:light){:root{--bg:#f5f5f2;--card:#fff;--fg:#14151a;--muted:#5d626b;--border:#dcdde0;--edge:#b4b8bf;--accent:#3d6300;--warn:#8f5a00;--danger:#bf2517;color-scheme:light}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:22px 22px;min-height:100vh;display:flex;flex-direction:column}
+.wrap{width:100%;max-width:70rem;margin:0 auto;padding:0 1.25rem}
+.top{border-bottom:1px solid var(--border);background:var(--bg)}
+.top .wrap{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;align-items:baseline;padding-top:.8rem;padding-bottom:.8rem}
+.brand{font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.brand b{color:var(--accent);font-weight:600}
+.brand i{color:var(--edge);font-style:normal;margin:0 .35em}
+.tag{color:var(--muted);font-size:13px}
+main{flex:1;padding-top:2rem;padding-bottom:2.5rem}
+h1{font-size:1.7rem;line-height:1.2;letter-spacing:-.01em;margin:0 0 .6rem;font-weight:600}
+.lede{color:var(--muted);max-width:44rem;margin:0 0 1.6rem}
+.lede code,.card code,li code{font:12.5px var(--mono);color:var(--fg);background:var(--bg);border:1px solid var(--border);padding:0 .3em;border-radius:var(--r)}
+.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:1rem;align-items:start}
+.grid.one{grid-template-columns:minmax(0,1fr)}
+@media(max-width:58rem){.grid{grid-template-columns:minmax(0,1fr)}}
+.stack{display:grid;gap:1rem;min-width:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1rem;min-width:0}
+.card>h2{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 .8rem}
+label,.lbl{display:block;font:600 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 .3rem}
+input,textarea,select{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--edge);border-radius:var(--r);padding:.5rem .6rem;font:14px var(--sans)}
+textarea{resize:vertical;min-height:4.5rem}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.7}
+:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+button,.btn{font:600 13px var(--sans);padding:.5rem .95rem;border:1px solid var(--edge);border-radius:var(--r);background:transparent;color:var(--fg);cursor:pointer;text-decoration:none;display:inline-block}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--signal);border-color:var(--signal);color:var(--ink)}
+button.primary:hover{filter:brightness(1.08)}
+button.danger{color:var(--danger);border-color:var(--danger)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-end;margin-bottom:.8rem}
+.row>div{flex:1 1 9rem;min-width:0}
+.row>.fit{flex:0 0 auto}
+.acts{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.2rem}
+pre{margin:0;font:12px/1.5 var(--mono);background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:.7rem;white-space:pre-wrap;word-break:break-word;overflow:auto;max-height:22rem;color:var(--fg)}
+pre.empty{color:var(--muted)}
+.muted{color:var(--muted)}
+.pill{display:inline-block;font:600 10.5px var(--mono);letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--edge);border-radius:var(--r);padding:1px 7px;color:var(--muted)}
+.pill.ok{color:var(--accent);border-color:var(--accent)}
+.pill.warn{color:var(--warn);border-color:var(--warn)}
+.pill.bad{color:var(--danger);border-color:var(--danger)}
+.note{border:1px solid var(--border);border-left:2px solid var(--warn);padding:.55rem .75rem;margin:.8rem 0 0;font-size:13.5px;color:var(--muted);border-radius:var(--r)}
+.note.bad{border-left-color:var(--danger)}
+.note[hidden]{display:none}
+.note b{color:var(--fg)}
+.big{font:600 3.2rem/1 var(--mono);color:var(--accent);letter-spacing:-.02em}
+.list{list-style:none;margin:0;padding:0;display:grid;gap:.4rem}
+.list li{border:1px solid var(--border);border-radius:var(--r);padding:.45rem .65rem;background:var(--bg);overflow-wrap:anywhere}
+.list li small{font:11px var(--mono);color:var(--muted);margin-right:.5rem}
+.how{margin:1.6rem 0 0;color:var(--muted);font-size:13.5px;max-width:48rem}
+.how h2{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;margin:0 0 .5rem}
+.how ul{margin:0;padding-left:1.1rem}
+footer{border-top:1px solid var(--border);background:var(--bg)}
+footer .wrap{padding-top:.9rem;padding-bottom:.9rem;font:12px var(--mono);letter-spacing:.04em;color:var(--muted);display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+footer a{color:var(--muted)}
+footer a:hover{color:var(--accent)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap"><span class="brand">workerkit<i>/</i><b>realtime-cursors</b></span><span class="tag">Multiplayer cursors: one actor per room, one WebSocket per visitor.</span></div></header>
+<main class="wrap">
+<h1>See everyone's cursor, live</h1>
+<p class="lede">Move your pointer (or finger) over the stage below. Each visitor is a WebSocket connection to the same room actor; the actor keeps every connection's name and position and broadcasts them all to everyone. Open this page in another tab or on your phone and watch the cursors follow each other. Positions are sent as fractions of the stage, so different screen sizes line up.</p>
+<div class="grid one">
+  <section class="card">
+    <h2>Stage <span id="state" class="pill">connecting</span> <span id="count" class="pill">0 here</span></h2>
+    <form id="f" class="row">
+      <div><label for="room">Room</label><input id="room" value="lobby" maxlength="40" autocomplete="off"></div>
+      <div><label for="name">Your name</label><input id="name" maxlength="24" autocomplete="off"></div>
+      <div class="fit"><button type="submit">Join / rename</button></div>
+    </form>
+    <div id="stage" role="img" aria-label="Shared stage: other visitors' cursors appear here as you move yours" style="position:relative;height:min(55vh,26rem);border:1px solid var(--edge);border-radius:var(--r);background:var(--bg);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair"></div>
+    <div id="note" class="note" hidden></div>
+  </section>
+  <div class="grid">
+    <section class="card"><h2>Wire: last <code>move</code> sent</h2><pre id="wire" class="empty">Move over the stage.</pre></section>
+    <section class="card"><h2>Last <code>cursors</code> event received</h2><pre id="events" class="empty">Waiting for the room.</pre></section>
+  </div>
+</div>
+<section class="how"><h2>How it works</h2><ul>
+<li><code>createConnState</code> gives each connection <code>{name, x, y}</code>; <code>move(x, y)</code> updates it and calls <code>c.broadcast("cursors", all)</code>. A connection's state is stored in its WebSocket attachment, so cursors survive the room sleeping.</li>
+<li>The page uses the JS client served by the worker at <code>/client.js</code>: <code>room.connect({name}).move(x, y)</code> and <code>.on("cursors", fn)</code>.</li>
+</ul></section>
+<script type="module">
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const pretty = (d) => (typeof d === "string" ? d : JSON.stringify(d, null, 2));
+// call() makes a real request to this worker and shows it, with the raw response, in the Wire panel.
+// opts: body (object -> JSON, string -> as is), headers, quiet (do not touch the panel)
+async function call(method, path, opts = {}) {
+  const init = { method, headers: { ...(opts.headers || {}) } };
+  let sent = "";
+  if (opts.body !== undefined) {
+    if (typeof opts.body === "string") init.body = sent = opts.body;
+    else { init.body = sent = JSON.stringify(opts.body); init.headers["content-type"] = "application/json"; }
+  }
+  const shown = Object.entries(init.headers).map(([k, v]) => k + ": " + (/^authorization$/i.test(k) ? "Bearer ••••••••" : v)).join("\n");
+  const req = method + " " + path + (shown ? "\n" + shown : "") + (sent ? "\n\n" + sent : "");
+  const t0 = performance.now();
+  let res, text;
+  try { res = await fetch(path, init); text = await res.text(); }
+  catch (e) { if (!opts.quiet) wire(req, "network error: " + e.message); throw e; }
+  let data = text;
+  try { data = JSON.parse(text); } catch {}
+  if (!opts.quiet) wire(req, "← " + res.status + " " + res.statusText + " · " + Math.round(performance.now() - t0) + " ms\n" + (text ? pretty(data) : "(empty body)"));
+  return { status: res.status, ok: res.ok, data, text, res };
+}
+function wire(req, res) {
+  const w = $("#wire");
+  if (!w) return;
+  w.classList.remove("empty");
+  w.textContent = req + "\n\n" + res;
+}
+// actor RPC over HTTP: POST /actors/<name>/<json key>/action/<action> {"args":[...]}
+const actorPath = (name, key) => "/actors/" + name + "/" + encodeURIComponent(JSON.stringify([key]));
+const act = (name, key, action, args = [], opts = {}) => call("POST", actorPath(name, key) + "/action/" + action, { ...opts, body: { args } });
+const showNote = (id, msg, bad) => { const n = $(id); n.hidden = !msg; n.className = "note" + (bad ? " bad" : ""); n.innerHTML = msg || ""; };
+const busy = (btn, on) => { btn.disabled = on; };
+const rid = () => Math.random().toString(36).slice(2, 6);
+import { createClient } from "/client.js";
+const client = createClient(location.origin);
+$("#name").value = "guest-" + Math.floor(Math.random() * 900 + 100);
+let conn, me = "", last = 0, shown = 0, frame = 0;
+const hue = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
+function render(all) {
+  const stage = $("#stage"), seen = new Set(Object.keys(all));
+  for (const el of [...stage.children]) if (!seen.has(el.dataset.id)) el.remove();
+  for (const [id, c] of Object.entries(all)) {
+    let el = stage.querySelector(`[data-id="${id}"]`);
+    if (!el) { el = document.createElement("div"); el.dataset.id = id; el.style.cssText = "position:absolute;pointer-events:none;font:11px var(--mono);white-space:nowrap;transition:left .08s linear,top .08s linear"; stage.append(el); }
+    const you = c.name === me, col = you ? "var(--accent)" : `hsl(${hue(c.name)} 85% 62%)`;
+    el.innerHTML = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${you ? "transparent" : col};border:2px solid ${col};margin:-5px 4px 0 -5px;vertical-align:middle"></span><span style="color:${col}">${esc(c.name)}${you ? " (you)" : ""}</span>`;
+    el.style.left = c.x * 100 + "%"; el.style.top = c.y * 100 + "%";
+    el.style.display = c.x === 0 && c.y === 0 && !you ? "none" : "";
+  }
+  $("#count").textContent = seen.size + " here";
+}
+function enter() {
+  conn?.close(); me = $("#name").value.trim() || "anon"; $("#stage").innerHTML = ""; render({});
+  const room = $("#room").value.trim() || "lobby";
+  setState("connecting", "warn");
+  conn = client.room.getOrCreate([room]).connect({ name: me });
+  conn.onOpen(() => { setState("live", "ok"); conn.cursors().then(render).catch(() => {}); }); conn.onClose(() => setState("reconnecting", "warn"));
+  conn.on("cursors", (all) => {
+    render(all);
+    if (performance.now() - shown > 250) { shown = performance.now(); $("#events").classList.remove("empty"); $("#events").textContent = JSON.stringify({ event: "cursors", args: [all] }, null, 2); }
+  });
+}
+const setState = (t, cls) => { const s = $("#state"); s.textContent = t; s.className = "pill " + cls; };
+$("#f").onsubmit = (e) => { e.preventDefault(); enter(); };
+$("#stage").addEventListener("pointermove", (e) => {
+  const now = performance.now(); if (now - last < 40 || !conn) return; last = now;
+  const r = $("#stage").getBoundingClientRect();
+  const x = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+  const w = $("#wire"); w.classList.remove("empty");
+  w.textContent = `WebSocket frame\n{"t":"action","id":${++frame},"name":"move","args":[${x.toFixed(3)},${y.toFixed(3)}]}`;
+  conn.move(x, y).catch(() => {});
+});
+enter();
+</script>
+
+</main>
+<footer><div class="wrap"><span>realtime-cursors</span><a href="https://github.com/dply-io/workerkit">workerkit · open source</a></div></footer>
+</body>
+</html>

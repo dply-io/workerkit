@@ -10,3 +10,6 @@ class_name = "OrderFlow"
 [[kv_namespaces]]
 binding = "LOG"
 id = "wf-log"
+
+[assets]
+directory = "./public"

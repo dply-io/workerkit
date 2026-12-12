@@ -2,6 +2,7 @@
 // binding gateway, backed by memory or Valkey.
 //
 //	workerkit serve TARGET [--listen 127.0.0.1:8787] [--state DIR] [--wall-ms N] [--memory-mb N]
+//	workerkit dev [TARGET]                               (serve + watch: reload on edit; state in ./.workerkit)
 //	workerkit status | list | logs APP | tail APP        (talk to a running serve over its admin socket)
 //	workerkit deploy [DIR] [--name N] [--example E]      (send a project to dply base; env DPLY_TOKEN, DPLY_BASE)
 //
@@ -39,7 +40,9 @@ func main() {
 	}
 	switch cmd {
 	case "serve":
-		serve(os.Args[2:])
+		serve(os.Args[2:], false)
+	case "dev":
+		serve(os.Args[2:], true)
 	case "status", "list", "logs", "tail":
 		operator(cmd, os.Args[2:])
 	case "deploy":
@@ -47,17 +50,21 @@ func main() {
 	case "version", "--version":
 		fmt.Println("workerkit", version)
 	default:
-		log.Fatal("usage: workerkit serve TARGET [--listen addr] [--state dir] [--wall-ms N] [--memory-mb N]\n       workerkit status | list | logs APP | tail APP [--state dir]\n       workerkit deploy [DIR] [--name N] [--example E]   (env DPLY_TOKEN)")
+		log.Fatal("usage: workerkit dev [TARGET]   (serve + reload on change, state in ./.workerkit)\n       workerkit serve TARGET [--listen addr] [--state dir] [--wall-ms N] [--memory-mb N]\n       workerkit status | list | logs APP | tail APP [--state dir]\n       workerkit deploy [DIR] [--name N] [--example E]   (env DPLY_TOKEN)")
 	}
 }
 
-func serve(args []string) {
+func serve(args []string, dev bool) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	var dirs []string
 	fs.Func("dir", "legacy: a project directory (repeat for several); same as TARGET", func(v string) error { dirs = append(dirs, v); return nil })
 	listen := fs.String("listen", "127.0.0.1:8787", "listen address for requests")
 	fs.StringVar(listen, "addr", "127.0.0.1:8787", "alias of --listen")
-	state := fs.String("state", stateDefault(), "state directory: apps, Durable Object data, admin socket and token (env WORKERKIT_STATE)")
+	stateDflt := stateDefault()
+	if dev {
+		stateDflt = ".workerkit" // beside the project: git-ignore it
+	}
+	state := fs.String("state", stateDflt, "state directory: apps, Durable Object data, admin socket and token (env WORKERKIT_STATE)")
 	gw := fs.String("gateway", "127.0.0.1:9100", "listen address for the binding gateway")
 	idle := fs.Duration("idle", 10*time.Second, "sleep a worker after this long idle")
 	wallMS := fs.Int("wall-ms", 0, "ENFORCED: answer 504 when a request takes longer than this (0 = no limit)")
@@ -125,6 +132,9 @@ func serve(args []string) {
 		if !names[in.Name] {
 			h.Delete("local", in.Name)
 		}
+	}
+	if dev {
+		go watch(h, cfgFiles, secrets)
 	}
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
@@ -227,23 +237,83 @@ func findConfig(dir string) string {
 	return ""
 }
 
-// loadApp deploys one project (script, assets, .dev.vars) into the host and returns its name.
+// loadApp is tryLoadApp that exits on an error (at startup).
 func loadApp(h *host.Host, cfgFile string, secrets map[string]map[string]string) string {
+	name, err := tryLoadApp(h, cfgFile, secrets)
+	if err != nil {
+		log.Fatal(err)
+	}
+	return name
+}
+
+// watch redeploys an app when its config, script, .dev.vars or assets change (polling; mtime and size).
+// A broken edit is logged and the running version stays.
+func watch(h *host.Host, cfgFiles []string, secrets map[string]map[string]string) {
+	seen := map[string]string{}
+	for _, f := range cfgFiles {
+		seen[f] = fingerprint(f)
+	}
+	for range time.Tick(500 * time.Millisecond) {
+		for _, f := range cfgFiles {
+			if fp := fingerprint(f); fp != seen[f] {
+				seen[f] = fp
+				if name, err := tryLoadApp(h, f, secrets); err != nil {
+					log.Printf("reload %s failed: %v (still running the previous version)", f, err)
+				} else {
+					log.Printf("reloaded %s", name)
+				}
+			}
+		}
+	}
+}
+
+// fingerprint is the mtimes and sizes of everything tryLoadApp reads for a project.
+func fingerprint(cfgFile string) string {
+	dir := filepath.Dir(cfgFile)
+	paths := []string{cfgFile, filepath.Join(dir, ".dev.vars")}
+	if cfg, err := config.Load(cfgFile); err == nil {
+		if cfg.Main != "" {
+			paths = append(paths, filepath.Join(dir, cfg.Main))
+		}
+		if cfg.Assets != nil && cfg.Assets.Directory != "" {
+			root := filepath.Join(dir, cfg.Assets.Directory)
+			filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+				if err == nil && p != root && hiddenAsset(d.Name()) {
+					return skip(d)
+				}
+				if err == nil && !d.IsDir() {
+					paths = append(paths, p)
+				}
+				return nil
+			})
+		}
+	}
+	var b strings.Builder
+	for _, p := range paths {
+		if st, err := os.Stat(p); err == nil {
+			fmt.Fprintf(&b, "%s %d %d\n", p, st.ModTime().UnixNano(), st.Size())
+		}
+	}
+	return b.String()
+}
+
+// tryLoadApp deploys one project (script, assets, .dev.vars) into the host and returns its name.
+func tryLoadApp(h *host.Host, cfgFile string, secrets map[string]map[string]string) (string, error) {
 	dir := filepath.Dir(cfgFile)
 	cfg, err := config.Load(cfgFile)
 	if err != nil {
-		log.Fatal(err)
+		return "", err
 	}
 	var script []byte
 	if cfg.Main != "" {
 		if script, err = os.ReadFile(filepath.Join(dir, cfg.Main)); err != nil {
-			log.Fatal(err)
+			return "", err
 		}
 	}
 	var assets map[string][]byte
 	if cfg.Assets != nil && cfg.Assets.Directory != "" {
 		if assets, err = readAssets(filepath.Join(dir, cfg.Assets.Directory)); err != nil {
-			log.Fatal(err)
+			return "", err
 		}
 	}
 	cfgText, _ := os.ReadFile(cfgFile)
@@ -265,9 +335,9 @@ func loadApp(h *host.Host, cfgFile string, secrets map[string]map[string]string)
 		}
 	}
 	if err := h.DeployAssets("local", cfg.Name, cfgText, filepath.Base(cfgFile), script, assets); err != nil {
-		log.Fatal(err)
+		return "", err
 	}
-	return cfg.Name
+	return cfg.Name, nil
 }
 
 // devVars reads wrangler's .dev.vars (KEY=VALUE per line, # comments) as the worker's secrets.
@@ -286,10 +356,28 @@ func devVars(path string) map[string]string {
 	return out
 }
 
-// readAssets loads every file under dir as request path -> content.
+// hiddenAsset reports dot-files and dot-dirs (.dev.vars, .env, .git, the
+// .workerkit dev state) that must never be served or uploaded as assets.
+// .well-known stays public.
+func hiddenAsset(name string) bool {
+	return strings.HasPrefix(name, ".") && name != ".well-known"
+}
+
+func skip(d os.DirEntry) error {
+	if d.IsDir() {
+		return filepath.SkipDir
+	}
+	return nil
+}
+
+// readAssets loads every file under dir as request path -> content,
+// leaving out hidden files (see hiddenAsset).
 func readAssets(dir string) (map[string][]byte, error) {
 	out := map[string][]byte{}
 	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err == nil && p != dir && hiddenAsset(d.Name()) {
+			return skip(d)
+		}
 		if err != nil || d.IsDir() {
 			return err
 		}

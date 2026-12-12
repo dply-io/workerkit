@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>services · workerkit example</title>
+<style>
+:root{--bg:#08090a;--card:#0d0e10;--fg:#ececef;--muted:#8a8f99;--border:#1f2226;--edge:#343840;--signal:#c6ff3d;--on:#0a0b08;--warn:#ffb224;--danger:#ff6b5e;--r:2px;--sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;--mono:ui-monospace,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:light){:root{--bg:#f6f6f2;--card:#fff;--fg:#14151a;--muted:#5d626c;--border:#dcdcd4;--edge:#b9bab2;--signal:#5f8c00;--on:#fff;--warn:#a86400;--danger:#c4301f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:22px 22px}
+a{color:var(--signal)}
+:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.wrap{max-width:880px;margin:0 auto;padding:0 18px}
+header{border-bottom:1px solid var(--border);background:var(--bg);padding:26px 0 20px}
+.kicker{font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+h1{margin:6px 0 4px;font-size:26px;letter-spacing:-.01em}
+h1 b{color:var(--signal);font-weight:600}
+.tag{color:var(--muted);margin:0}
+main{padding:22px 0 10px}
+.about{color:var(--muted);max-width:68ch;margin:0 0 20px}
+.about b{color:var(--fg);font-weight:600}
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin:0 0 16px}
+h2{margin:0 0 12px;font:11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:500}
+label{display:block;font:11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 4px}
+input,select,textarea{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--edge);border-radius:var(--r);padding:8px 10px;font:14px var(--mono)}
+input[type=checkbox]{width:auto;accent-color:var(--signal)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:0 0 12px}
+.row>div{flex:1 1 150px}
+.row>.fit{flex:0 0 auto}
+.check{display:flex;align-items:center;gap:8px;font:13px var(--sans);text-transform:none;letter-spacing:0;color:var(--fg);margin:0 0 9px}
+button{background:var(--signal);color:var(--on);border:1px solid var(--signal);border-radius:var(--r);padding:8px 14px;font:600 13px var(--sans);cursor:pointer}
+button.ghost{background:transparent;color:var(--fg);border-color:var(--edge)}
+button:hover{filter:brightness(1.08)}
+button:disabled{opacity:.45;cursor:default}
+pre{margin:0 0 12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;font:12px/1.5 var(--mono);overflow:auto;max-height:260px;white-space:pre-wrap;word-break:break-word}
+pre:last-child{margin-bottom:0}
+.chip{display:inline-block;font:11px var(--mono);padding:1px 7px;border:1px solid var(--edge);border-radius:var(--r);color:var(--muted);letter-spacing:0;text-transform:none;margin-left:6px}
+.ok{color:var(--signal);border-color:var(--signal)}.bad{color:var(--danger);border-color:var(--danger)}.warnc{color:var(--warn);border-color:var(--warn)}
+.notice{border:1px solid var(--warn);color:var(--warn);border-radius:var(--r);padding:10px 12px;margin:0 0 12px;font-size:13px}
+.notice[hidden]{display:none}
+table{width:100%;border-collapse:collapse;font:12px var(--mono)}
+td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top;word-break:break-word}
+th{color:var(--muted);font-weight:500;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.empty{color:var(--muted);font-size:13px;margin:0}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 8px;font:12px var(--mono)}
+.node{border:1px solid var(--edge);border-radius:var(--r);padding:5px 10px;background:var(--bg)}
+.node.hot{border-color:var(--signal);color:var(--signal)}
+.link{color:var(--muted)}
+.act{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.act:last-child{border-bottom:0}
+.act p{margin:0;color:var(--muted);font-size:13px}
+.act p b{color:var(--fg);font-weight:600}
+.act code.out{grid-column:1/-1;font:12px var(--mono);color:var(--signal);word-break:break-word}
+.act code.out.err{color:var(--danger)}
+.grid{display:flex;flex-wrap:wrap;gap:4px}
+.tile{width:42px;padding:6px 0;text-align:center;font:600 12px var(--mono);border:1px solid var(--edge);border-radius:var(--r)}
+.tile.t200{background:var(--signal);color:var(--on);border-color:var(--signal)}
+.tile.t429{color:var(--danger);border-color:var(--danger)}
+footer{border-top:1px solid var(--border);padding:16px 0 28px;margin-top:10px;font:11px var(--mono);letter-spacing:.08em;color:var(--muted)}
+footer a{color:var(--muted)}
+@media(max-width:520px){h1{font-size:22px}.act{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header><div class="wrap"><div class="kicker">workerkit example</div><h1><b>/</b> services</h1><p class="tag">Two workers calling each other: by fetch and by RPC.</p></div></header>
+<main class="wrap">
+<p class="about"><b>svc-front</b> (this page) holds service bindings to <b>svc-back</b>. Each row below makes front call back a different way: a plain <b>fetch</b>, an <b>RPC</b> method call, RPC with dates and bytes, a <b>named entrypoint</b> that receives props from front's config, and an error thrown across the binding.</p>
+<section class="panel" aria-label="How it fits together"><h2>How it fits together</h2><div class="flow"><span class="node">browser</span><span class="link">HTTP</span><span class="node hot">svc-front</span></div><div class="flow"><span class="node">svc-front</span><span class="link">BACK.fetch()  BACK.add()</span><span class="node">svc-back (default entrypoint)</span></div><div class="flow"><span class="node">svc-front</span><span class="link">GREETER.greet() + props</span><span class="node">svc-back (Greeter)</span></div></section><section class="panel"><h2>Call across the binding</h2><div id="acts"></div></section><section class="panel" aria-label="Request and response"><h2>Last request</h2><pre id="req">Nothing yet. Press a button above.</pre><h2>Raw response <span id="st" class="chip">idle</span></h2><pre id="res"></pre></section>
+</main>
+<footer><div class="wrap"><a href="https://github.com/dply-io/workerkit">workerkit · open source</a></div></footer>
+<script>
+const $=(s)=>document.querySelector(s);
+const esc=(s)=>String(s).replace(/[&<>"]/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
+const sleep=(ms)=>new Promise((r)=>setTimeout(r,ms));
+// call: make a request, show it and the raw response in the panel, return {status,text,json}.
+async function call(method,path,body){
+  const t=performance.now();let status=0,text;
+  $("#req").textContent=method+" "+path+(body?"\n\n"+body:"");
+  try{const r=await fetch(path,{method,body});status=r.status;text=await r.text();}
+  catch(e){text="network error: "+e.message;}
+  const ms=Math.round(performance.now()-t);
+  const st=$("#st");st.textContent=(status||"error")+" · "+ms+" ms";st.className="chip "+(status>=200&&status<300?"ok":"bad");
+  let shown=text;try{shown=JSON.stringify(JSON.parse(text),null,2)}catch{}
+  $("#res").textContent=shown.length>3000?shown.slice(0,3000)+"\n… ("+(shown.length-3000)+" more characters)":shown;
+  let json=null;try{json=JSON.parse(text)}catch{}
+  return{status,text,json};
+}
+// peek: a request that does not touch the panel (background polling).
+async function peek(path){try{const r=await fetch(path);return{status:r.status,json:await r.json().catch(()=>null)}}catch{return{status:0,json:null}}}
+// actions: a list of "title / what it proves / Run" rows; the result shows under the row.
+function actions(el,list){
+  el.innerHTML=list.map((a,i)=>`<div class="act"><div><b>${esc(a.title)}</b><p>${a.desc}</p></div><button data-i="${i}">${esc(a.btn||"Run")}</button><code class="out" id="o${i}" aria-live="polite"></code></div>`).join("");
+  el.onclick=async(e)=>{const b=e.target.closest("button");if(!b)return;const a=list[b.dataset.i],o=$("#o"+b.dataset.i);
+    b.disabled=true;o.textContent="…";o.className="out";
+    const path=typeof a.path==="function"?a.path():a.path;
+    const r=await call(a.method||"GET",path);
+    o.textContent=(a.method||"GET")+" "+path+" → "+r.status+"  "+r.text.trim().replace(/\s+/g," ").slice(0,160);
+    o.className="out"+(r.status>=400||!r.status?" err":"");b.disabled=false;};
+}
+
+actions($("#acts"),[
+ {title:"fetch",desc:"<b>BACK.fetch()</b>: front sends an ordinary HTTP request to back.",path:"/fetch"},
+ {title:"RPC: add",desc:"<b>BACK.add(2, 40)</b>: a method call, no HTTP written by hand.",path:"/add"},
+ {title:"RPC: types",desc:"A Date, bytes and undefined go over and a Map comes back.",path:"/types"},
+ {title:"Named entrypoint + props",desc:"<b>GREETER.greet()</b>: back's Greeter class, with the greeting taken from front's wrangler.toml.",path:"/greet"},
+ {title:"ctx.exports",desc:"Front calls its own <b>Local</b> entrypoint class.",path:"/exports"},
+ {title:"Error across the binding",desc:"Back throws; front catches it and reports the message.",path:"/boom"}]);
+</script>
+</body></html>

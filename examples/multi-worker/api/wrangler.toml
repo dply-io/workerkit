@@ -1,0 +1,31 @@
+name = "mw-api"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# service bindings: the default entrypoint of mw-store, and a named one with props
+[[services]]
+binding = "STORE"
+service = "mw-store"
+
+[[services]]
+binding = "MAILER"
+service = "mw-notify"
+entrypoint = "Mailer"
+props = { from = "orders@example.com" }
+
+# the queue mw-store consumes
+[[queues.producers]]
+binding = "TASKS"
+queue = "mw-tasks"
+
+[[workflows]]
+name = "mw-order"
+binding = "ORDER"
+class_name = "Order"
+
+[[kv_namespaces]]
+binding = "LOG"
+id = "mw-log"
+
+[assets]
+directory = "./public"

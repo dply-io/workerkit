@@ -5,6 +5,8 @@ export default {
     await env.TICKS.put(`${event.cron}@${new Date(event.scheduledTime).toISOString()}`, "ran");
   },
   async fetch(req, env) {
+    // a browser navigating to / gets the demo page; any other client (curl, fetch) gets the API
+    if (req.method === "GET" && new URL(req.url).pathname === "/" && (req.headers.get("accept") ?? "").includes("text/html")) return env.ASSETS.fetch(req);
     const { keys } = await env.TICKS.list();
     return Response.json(keys.map((k) => k.name));
   },

@@ -11,3 +11,6 @@ binding = "GREETER"
 service = "svc-back"
 entrypoint = "Greeter"
 props = { greeting = "bonjour" }
+
+[assets]
+directory = "./public"

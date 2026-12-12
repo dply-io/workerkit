@@ -154,7 +154,7 @@ export function stream(opts = {}) {
             if (!first) r = s.read(off, pageSize);
             if (r.records.length) {
               const b = body(r);
-              await send("data", b64 ? b64of(b) : new TextDecoder().decode(b));
+              await send("data", b64 ? b64of(b) : typeof b === "string" ? b : new TextDecoder().decode(b)); // a JSON page is already a string
             }
             if (first || r.records.length || r.closed) {
               await send("control", JSON.stringify({

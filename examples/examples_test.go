@@ -23,7 +23,7 @@ func TestAll(t *testing.T) {
 	if a := got["assets-site"]; a.Assets["/_headers"] == "" || a.Assets["/docs/index.html"] == "" {
 		t.Errorf("assets-site assets: %v", len(a.Assets))
 	}
-	for name, entry := range map[string]string{"services": "svc-front", "dispatch": "dispatch-platform", "tail": "tail-producer"} {
+	for name, entry := range map[string]string{"services": "svc-front", "dispatch": "dispatch-platform", "tail": "tail-producer", "multi-worker": "mw-api"} {
 		m := got[name].Members
 		if len(m) < 2 || m[len(m)-1].Name != entry {
 			t.Errorf("%s: members %v, want %s last", name, m, entry)

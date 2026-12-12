@@ -1,0 +1,15 @@
+[package]
+name = "workerkit-actors"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Rust client for workerkit actors (Durable Objects) and streams: HTTP actions, WebSocket events, queues"
+repository = "https://github.com/dply-io/workerkit"
+keywords = ["workerkit", "actors", "durable-objects", "cloudflare-workers"]
+publish = false # not on crates.io yet
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+ureq = "3"

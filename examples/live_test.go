@@ -37,6 +37,10 @@ var live = map[string][]step{
 	"do-counter":       {get("/hit/a", "")},
 	"do-facets":        {get("/", "")},
 	"env-secrets":      {get("/", "")},
+	"hello-actor":      {{"POST", "/actors/hello/%5B%22{run}%22%5D/action/greet", `{"args":["ann"]}`, "hello, ann", 0}},
+	"realtime-cursors": {get("/", "realtime-cursors"), get("/client.js", "createClient")},
+	"ai-agent":         {get("/", "ai-agent"), {"POST", "/actors/agent/%5B%22{run}%22%5D/action/history", `{"args":[]}`, `"ok":true`, 0}},
+	"multi-worker":     {get("/", "mw-api"), get("/results", "{")},
 	"hyperdrive-pg":    {get("/", "PostgreSQL")},
 	"kv-counter":       {get("/", "")},
 	"kv-notes":         {{"PUT", "/notes/a1", "hello", "", 0}, get("/notes/a1", "hello")},
@@ -52,7 +56,7 @@ var live = map[string][]step{
 }
 
 // entry is the worker a visitor starts at, when it isn't the example's own name.
-var entry = map[string]string{"services": "svc-front", "dispatch": "dispatch-platform", "tail": "tail-producer"}
+var entry = map[string]string{"services": "svc-front", "dispatch": "dispatch-platform", "tail": "tail-producer", "multi-worker": "mw-api"}
 
 // TestLive deploys every example to a running engine the way the dashboard does (PUT /workers/{name}
 // with the example's wrangler, script and assets, members under their own names) and requests it.

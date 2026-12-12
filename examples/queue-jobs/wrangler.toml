@@ -20,3 +20,6 @@ max_batch_timeout = 1
 [[kv_namespaces]]
 binding = "LOG"
 id = "log"
+
+[assets]
+directory = "./public"

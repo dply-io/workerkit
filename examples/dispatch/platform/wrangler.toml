@@ -6,3 +6,6 @@ compatibility_date = "2025-01-01"
 [[dispatch_namespaces]]
 binding = "DISPATCHER"
 namespace = "customers"
+
+[assets]
+directory = "./public"

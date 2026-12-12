@@ -167,3 +167,23 @@ func TestDeployBody(t *testing.T) {
 		t.Fatalf("409 should surface: %v", err)
 	}
 }
+
+// dev reloads when the script, the config or an asset changes, and not otherwise.
+func TestFingerprint(t *testing.T) {
+	d := t.TempDir()
+	write(t, d+"/wrangler.toml", "name = \"x\"\nmain = \"i.js\"\n[assets]\ndirectory = \"pub\"\n")
+	write(t, d+"/i.js", "a")
+	write(t, d+"/pub/p.html", "a")
+	f := d + "/wrangler.toml"
+	base := fingerprint(f)
+	if fingerprint(f) != base {
+		t.Fatal("not stable")
+	}
+	for _, p := range []string{"i.js", "pub/p.html", ".dev.vars", "wrangler.toml"} {
+		before := fingerprint(f)
+		write(t, d+"/"+p, "a longer body than before\n"+p)
+		if fingerprint(f) == before {
+			t.Errorf("edit of %s not seen", p)
+		}
+	}
+}

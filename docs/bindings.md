@@ -70,6 +70,29 @@ sh scripts/try-env.sh          # examples/env-secrets: vars, .dev.vars, version 
 go test ./...                  # VALKEY_ADDR, R2_S3_ENDPOINT, D1_SQLD_URL, WORKERD_BIN add the tests that need them
 ```
 
+## Actors, workflows and streams
+
+Open-source JavaScript libraries on Durable Objects (`js/`, Apache-2.0, no dependencies). They are not a binding: they run inside your worker. A worker with actors needs one Durable Object binding and one migration, whatever the number of actors.
+
+| Page | What |
+|---|---|
+| [actors.md](actors.md) | overview and quickstart: from zero to a working actor on local workerd |
+| [actors-state.md](actors-state.md) | state, vars, actions, errors, lifecycle hooks |
+| [actors-realtime.md](actors-realtime.md) | events, connections, hibernating WebSockets |
+| [actors-schedules.md](actors-schedules.md) | `schedule`, `cron`, alarms |
+| [actors-sqlite.md](actors-sqlite.md) | `c.db`, `c.sql`, `onMigrate` |
+| [actors-queues.md](actors-queues.md) | queues with replies, `onRequest` |
+| [actors-workflows.md](actors-workflows.md) | durable workflows: steps, sleep, queue waits, retries, join/race, versioning (not the Cloudflare Workflows binding, which is [workflows.md](workflows.md)) |
+| [actors-streams.md](actors-streams.md) | Durable Streams over HTTP: append, read, long-poll, SSE |
+| [actors-client.md](actors-client.md) | `createClient`, `getOrCreate`, actions over HTTP, `.connect()`, `.send()` |
+| [actors-inspector.md](actors-inspector.md) | state, timers, SQL and workflow history over HTTP |
+| [actors-reference.md](actors-reference.md) | limits and error codes |
+| [actors-troubleshooting.md](actors-troubleshooting.md) | symptoms and fixes |
+| [actors-production.md](actors-production.md) | checklist: auth, secrets, migrations, waking up |
+| [actors-architecture.md](actors-architecture.md) | how it works |
+
+Samples: `examples/actors-guide` (every sample in these pages, run by `scripts/actors-guide-check.mjs`), `actors-chat` (a chat room with a browser page), `actors-workflow`. Not available: [unsupported.md](unsupported.md#actors-features-workerkit-does-not-have).
+
 ## Host HTTP API
 
 Served by the engine (`workersaas.Start`, enabled by `WORKERS_ROOT`), on the same listener as the database API (`API_ADDR`), so it needs the same `Authorization: Bearer <ENGINE_TOKEN>`. Every route also needs `X-Org: <org id>`, set by the web app: a worker belongs to the org that first deployed its name, and any other org gets `404` (`409` on a deploy over someone else's name). Errors are `{"error": "..."}`.
@@ -102,3 +125,7 @@ Binding `type` is one of `var`, `secret`, `kv`, `r2`, `d1`, `ratelimit`, `workfl
 | `DELETE /workers/{name}/secrets/{KEY}` | | `204` |
 
 Names are `a-z0-9-`, up to 63 characters, global across orgs. Requests to a worker go to the request host (`WORKERS_ADDR`) with `Host: <name>.workers.base.dply.io`; the first one wakes it. Not in the API yet: usage and metrics, per-binding resource management (KV keys, R2 objects, D1 tables), custom domains, deploy history.
+
+## Also
+
+[workerkit vs. running Workers elsewhere](compare.md) | [workerkit dev](dev.md) | [migrate (design)](migrate.md) | [conformance runner](conformance.md) | [Demo gallery](demos.md) (every example, how to run and deploy it) | examples: [hello-actor](example-hello-actor.md), [realtime-cursors](example-realtime-cursors.md), [ai-agent](example-ai-agent.md), [multi-worker](example-multi-worker.md)

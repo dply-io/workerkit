@@ -30,7 +30,7 @@ export type ActorConn<A = any> = ActionsOf<A> & {
 
 export interface ActorNamespace<A = any> {
   getOrCreate(key?: string | string[], opts?: { input?: unknown }): ActorHandle<A>;
-  /** Errors with actor_not_found on the first call if the actor was never created. */
+  /** Errors with actor_not_found on an action or send if the actor was never created. (`.connect()` on it still creates the actor.) */
   get(key?: string | string[]): ActorHandle<A>;
   create(key: string | string[], opts?: { input?: unknown }): ActorHandle<A>;
 }

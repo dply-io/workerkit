@@ -1,0 +1,13 @@
+name = "mw-store"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# the consumer of the queue mw-api produces to
+[[queues.consumers]]
+queue = "mw-tasks"
+max_batch_size = 5
+max_batch_timeout = 1
+
+[[kv_namespaces]]
+binding = "DONE"
+id = "mw-done"

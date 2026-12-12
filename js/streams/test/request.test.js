@@ -129,3 +129,11 @@ test("client: create, append, read, tail", async () => {
     assert.deepEqual(got, [{ a: 2 }, { a: 3 }]);
   } finally { globalThis.fetch = real; }
 });
+
+test("SSE on a JSON stream sends the records as one JSON array", async () => {
+  const { call } = mk({ sseMs: 300 });
+  await put(call, "application/json");
+  await post(call, '{"n":1}', { "Content-Type": "application/json" });
+  const text = await (await call(req("GET", null, {}, "?offset=-1&live=sse"))).text();
+  assert.match(text, /^event: data\ndata: \[\{"n":1\}\]\n\nevent: control\n/);
+});

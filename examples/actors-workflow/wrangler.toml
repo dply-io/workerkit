@@ -9,3 +9,6 @@ class_name = "Actor"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Actor"]
+
+[assets]
+directory = "./public"

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>go-state-store · workerkit</title>
+<style>:root{--bg:#08090a;--card:#0d0e10;--fg:#ececef;--muted:#8a8f99;--border:#1f2226;--edge:#343840;--signal:#c6ff3d;--on:#0a0b08;--warn:#ffb224;--danger:#ff6b5e;--sans:ui-sans-serif,system-ui,sans-serif;--mono:ui-monospace,Menlo,monospace}
+@media(prefers-color-scheme:light){:root{--bg:#f6f7f4;--card:#fff;--fg:#14161a;--muted:#5d636d;--border:#dfe2dc;--edge:#b9bdb4;--signal:#6c9a00;--on:#fff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);background-image:radial-gradient(var(--border) 1px,transparent 1px);background-size:22px 22px;color:var(--fg);font:15px/1.55 var(--sans)}
+a{color:var(--signal)}header,main,footer{max-width:880px;margin:0 auto;padding:0 20px}header{padding-top:36px}
+.tag,label,.lbl,button,.mono{font-family:var(--mono)}.tag{color:var(--signal);font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+h1{font-size:28px;margin:6px 0 2px;letter-spacing:-.02em}header p{color:var(--muted);margin:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:2px;padding:18px;margin:18px 0}.card p{margin:.2em 0 .8em;color:var(--muted)}
+label,.lbl{display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.row .wide{grid-column:1/-1}@media(max-width:560px){.row{grid-template-columns:1fr}}
+input{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--edge);border-radius:2px;padding:8px 10px;font:14px var(--mono)}
+input:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+button{cursor:pointer;border-radius:2px;padding:8px 14px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;background:transparent;color:var(--fg);border:1px solid var(--edge)}
+button.primary{background:var(--signal);color:var(--on);border-color:var(--signal);font-weight:700}
+ul{list-style:none;margin:0;padding:0}li{border-top:1px solid var(--border);padding:8px 0}li:first-child{border-top:0}li b{color:var(--signal);font-weight:600}li small{color:var(--muted);font-family:var(--mono);margin-left:8px}
+.empty{color:var(--muted)}pre{margin:0;background:var(--bg);border:1px solid var(--border);border-radius:2px;padding:10px;overflow:auto;font:12px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all}
+.err{color:var(--danger)}footer{padding:10px 20px 40px;color:var(--muted);font:12px var(--mono)}</style></head><body>
+<header><div class="tag">workerkit example · client SDK</div><h1>go-state-store</h1><p>A Go backend whose database is an actor.</p></header>
+<main>
+<section class="card"><p>This page talks to a small Go web server (net/http) that stores nothing itself. Every guestbook is one actor in the actors-chat worker, so entries live in SQLite inside a Durable Object. Add an entry or load a book, and watch the request and the raw JSON below. Restart the Go server and the entries are still there.</p></section>
+<section class="card"><form id="f">
+<div class="row">
+<div class="wide"><label for="k">Guestbook name</label><input id="k" value="home" required pattern="[A-Za-z0-9_-]+" autocomplete="off"></div>
+<div><label for="who">Who</label><input id="who" value="ann" autocomplete="off"></div>
+<div><label for="text">Text</label><input id="text" value="hello from the browser" autocomplete="off"></div>
+</div>
+<div class="actions"><button class="primary" type="submit">Add entry</button><button type="button" id="load">Load entries</button></div>
+</form></section>
+<section class="card"><div class="lbl">Entries</div><ul id="list" aria-live="polite"><li class="empty">Nothing loaded yet.</li></ul></section>
+<section class="card"><div class="lbl">Last request</div><pre id="req">-</pre><div class="lbl" style="margin-top:12px">Raw response</div><pre id="res">-</pre></section>
+</main>
+<footer><a href="https://github.com/dply-io/workerkit">workerkit · open source</a></footer>
+<script>
+const $=id=>document.getElementById(id);
+const url=()=>"/book/{k}".replace("{k}",encodeURIComponent($("k").value));
+async function call(method,body){
+  $("req").textContent=method+" "+url()+(body?"\n"+JSON.stringify(body):"");
+  try{
+    const r=await fetch(url(),{method,headers:body?{"content-type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+    const t=await r.text();$("res").textContent=r.status+" "+r.statusText+"\n"+t;
+    try{return JSON.parse(t)}catch{return {error:t}}
+  }catch(e){$("res").textContent="network error: "+e;return {error:String(e)}}
+}
+function show(rows){
+  const ul=$("list");ul.textContent="";
+  if(!Array.isArray(rows)||!rows.length){const li=document.createElement("li");li.className=Array.isArray(rows)?"empty":"err";li.textContent=Array.isArray(rows)?"No entries yet.":"Could not load: "+(rows&&rows.error||"error")+". Is the actors-chat worker running?";ul.append(li);return}
+  for(const m of rows.slice().reverse()){const li=document.createElement("li"),b=document.createElement("b"),s=document.createElement("small");
+    b.textContent=m.who+": ";s.textContent="#"+m.id;li.append(b,m.text,s);ul.append(li)}
+}
+const load=async()=>show(await call("GET"));
+$("load").onclick=load;
+$("f").onsubmit=async e=>{e.preventDefault();await call("POST",{who:$("who").value,text:$("text").value});await load()};
+load();
+</script></body></html>
