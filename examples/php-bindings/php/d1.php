@@ -3,11 +3,12 @@
 require __DIR__.'/_client.php';
 
 $db = $b->d1('DB');
-$db->exec('create table if not exists users (id integer primary key, name text not null)');
-$meta = $db->run('insert into users (name) values (?)', ['ann']);
+$t = 'users_'.bin2hex(random_bytes(4)); // this run's own table, so two runs at once don't collide
+$db->exec("create table $t (id integer primary key, name text not null)");
+$meta = $db->run("insert into $t (name) values (?)", ['ann']);
 show('inserted id', $meta['last_row_id'] ?? null);
-$db->batch([['insert into users (name) values (?)', ['bob']], ['insert into users (name) values (?)', ['cy']]]);
-show('rows', $db->query('select * from users order by id'));
-show('first', $db->first('select name from users where name = ?', ['bob']));
-show('raw', $db->raw('select id, name from users order by id limit 2'));
-$db->exec('drop table users');
+$db->batch([["insert into $t (name) values (?)", ['bob']], ["insert into $t (name) values (?)", ['cy']]]);
+show('rows', $db->query("select * from $t order by id"));
+show('first', $db->first("select name from $t where name = ?", ['bob']));
+show('raw', $db->raw("select id, name from $t order by id limit 2"));
+$db->exec("drop table $t");

@@ -22,6 +22,24 @@ if ($name !== '' && ! isset($demos[$name])) {
 }
 $out = $src = '';
 $ms = 0;
+// Fixed one-minute windows, counted in /tmp: 10 runs a minute per visitor, 60 for everyone,
+// so a crawler can't hammer the bridge. ponytail: per-container counts, fine for one instance.
+function over(string $key, int $limit): bool
+{
+    $f = fopen(sys_get_temp_dir().'/rl-'.md5($key.'|'.intdiv(time(), 60)), 'c+');
+    flock($f, LOCK_EX);
+    $n = (int) stream_get_contents($f) + 1;
+    ftruncate($f, 0);
+    rewind($f);
+    fwrite($f, (string) $n);
+    fclose($f);
+    return $n > $limit;
+}
+if (isset($demos[$name]) && (over('ip:'.($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? ''), 10) || over('all', 60))) {
+    http_response_code(429);
+    header('Retry-After: 60');
+    exit('Too many demo runs. Try again in a minute.');
+}
 if (isset($demos[$name])) {
     $file = "$dir/$name.php";
     $src = (string) file_get_contents($file);
