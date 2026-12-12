@@ -487,6 +487,7 @@ func (h *Host) stopLocked(w *Worker) {
 }
 
 func (h *Host) reaper() {
+	var trimmed time.Time
 	for range time.Tick(time.Second) {
 		h.wakeDue(time.Now())
 		h.runCrons(time.Now())
@@ -496,6 +497,14 @@ func (h *Host) reaper() {
 			ws = append(ws, w)
 		}
 		h.mu.Unlock()
+		if time.Since(trimmed) > time.Hour {
+			trimmed = time.Now()
+			for _, w := range ws {
+				if err := TrimLog(filepath.Join(w.Dir, "worker.log"), LogHalfLife, trimmed); err != nil {
+					log.Printf("worker %s: trim log: %v", w.Name, err)
+				}
+			}
+		}
 		for _, w := range ws {
 			if !w.mu.TryLock() { // starting or stopping: look again next tick
 				continue
@@ -833,13 +842,17 @@ func (h *Host) Logs(tenant, name string, n int64) ([]byte, bool) {
 		return nil, false
 	}
 	b := []byte{}
-	if f, err := os.Open(filepath.Join(w.Dir, "worker.log")); err == nil {
-		st, _ := f.Stat()
-		off := max(st.Size()-n, 0)
-		b = make([]byte, st.Size()-off)
-		f.ReadAt(b, off)
-		f.Close()
+	for _, name := range []string{"worker.log.1", "worker.log"} { // .1: the half TrimLog rolled aside
+		if f, err := os.Open(filepath.Join(w.Dir, name)); err == nil {
+			st, _ := f.Stat()
+			off := max(st.Size()-n, 0)
+			c := make([]byte, st.Size()-off)
+			f.ReadAt(c, off)
+			f.Close()
+			b = append(b, c...)
+		}
 	}
+	b = b[max(int64(len(b))-n, 0):]
 	if ll, ok := h.Driver.(LiveLogger); ok {
 		b = append(b, ll.LiveLog(w, n)...)
 		b = b[max(int64(len(b))-n, 0):]
