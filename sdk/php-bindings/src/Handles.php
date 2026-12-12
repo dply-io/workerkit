@@ -250,6 +250,50 @@ class Dispatch extends Handle
     }
 }
 
+/**
+ * A Worker Loader: runs source you hand it in its own isolate. The code is treated as untrusted: the bridge gives it no
+ * bindings (there is no way to pass any), no network, and caps it at 16 modules / 1 MiB of source / 1 MiB of answer.
+ * The binding must be in BRIDGE_BINDINGS and BRIDGE_LOADERS. `get()` only describes the worker; the first `fetch()` loads it.
+ */
+class Loader extends Handle
+{
+    protected string $kind = 'loader';
+
+    /** @param array<string,string> $modules module name (ends in .js or .mjs) => ES module source */
+    public function get(string $id, string $mainModule, array $modules, string $compatibilityDate = '2025-01-01'): LoadedWorker
+    {
+        return new LoadedWorker($this->b, $this->name, compact('id', 'mainModule', 'modules', 'compatibilityDate'));
+    }
+}
+
+/** Worker code behind a Loader: ->fetch() runs one request through it. */
+class LoadedWorker extends Handle
+{
+    protected string $kind = 'loader';
+
+    /** @param array{id:string,mainModule:string,modules:array<string,string>,compatibilityDate:string} $code */
+    public function __construct(Bindings $b, string $name, private array $code)
+    {
+        parent::__construct($b, $name);
+    }
+
+    /** Headers go to the loaded code as given (never your Authorization). A refusal by the bridge is a BindingsError; the code's own errors are a Response. */
+    public function fetch(string $path = '/', string $method = 'GET', ?string $body = null, array $headers = []): Response
+    {
+        $fwd = [];
+        foreach ($headers as $k => $v) {
+            $fwd["X-Fwd-$k"] = $v;
+        }
+        $payload = ['modules' => (object) $this->code['modules']] + $this->code + ($body === null ? [] : ['body' => $body]);
+        [$status, $h, $raw] = $this->b->raw('POST', $this->path('fetch'), ['path' => $path, 'method' => $method], json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), ['Content-Type' => 'application/json'] + $fwd);
+        if (isset($h['x-bridge-error'])) {
+            Bindings::value($status, $raw);
+        }
+
+        return new Response($status, $h, $raw);
+    }
+}
+
 /** A Durable Object namespace: `->get('room-1')` is the object with that name. */
 class DurableObject extends Handle
 {

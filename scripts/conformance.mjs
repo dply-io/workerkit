@@ -172,7 +172,7 @@ const rustCases = [
     const ev = await until(async () => { const e = await consumer.json("/"); return e.length && e; }, "the tail event");
     assert.equal(ev[0].script, "rs-tail-producer"); assert.ok(ev.some((e) => e.logs.some((l) => l.includes("rust producer saw /x"))));
   }],
-  ["rust-loader", [ex("rust-loader")], "rust-loader", {}, (c) => has(c, "/?x=21", "42")],
+  ["rust-loader", [ex("rust-loader")], "rust-loader", {}, async (c) => { await has(c, "/?x=21", "42"); await has(c, "/hello", "hello from a sandbox"); await has(c, "/net", "blocked"); }],
   ["rust-dispatch", rustDirs("rust-dispatch", "dispatch/acme", "dispatch/bob"), "rs-dispatch-platform", {}, async (c) => {
     await has(c, "/acme/index", "acme"); await has(c, "/bob/pricing", "bob");
   }],
@@ -180,6 +180,7 @@ const rustCases = [
 
 // name, targets (project dirs), the worker that answers, env for workerkit, the check
 const cases = [
+  ["loader-sandbox", ["loader-sandbox"], "loader-sandbox", {}, async (c) => { await has(c, "/hello", "hello from a sandbox"); await has(c, "/net", "blocked"); }],
   ["hello-actor", ["hello-actor"], "hello-actor", {}, async (c) => {
     const h = c.actors().hello.getOrCreate([key]);
     assert.deepEqual(await h.greet("ann"), { n: 1, message: "hello, ann" });
@@ -266,7 +267,7 @@ const cases = [
   ["go-secrets-store", [goSecrets], "go-secrets-store", {}, async (c) => { const j = await c.json("/"); assert.equal(j.length, 18); assert.equal(j.hash_prefix.length, 8); assert.ok(!JSON.stringify(j).includes("sk_test")); }],
   ["go-env-secrets", [goEnv], "go-env-secrets", {}, async (c) => { const j = await c.json("/"); assert.equal(j.greeting, "hello"); assert.deepEqual(j.features, ["a", "b"]); assert.equal(j.apiKeyLength, 6); assert.ok(j.version); }],
   ["go-assets-site", ["go-assets-site"], "go-assets-site", {}, async (c) => { await has(c, "/api/hello", "from the worker"); await has(c, "/from-assets", "title"); }],
-  ["go-loader", ["go-loader"], "go-loader", {}, async (c) => { assert.equal((await c.get("/run?x=21")).text, "42"); }],
+  ["go-loader", ["go-loader"], "go-loader", {}, async (c) => { assert.equal((await c.get("/run?x=21")).text, "42"); await has(c, "/hello", "hello from a sandbox"); await has(c, "/net", "blocked"); }],
   ["go-workflow-demo", ["go-workflow-demo"], "go-workflow-demo", {}, async (c) => {
     const { id } = await c.json("/start");
     await until(async () => JSON.stringify(await c.json("/status?id=" + id)).includes("running"), "a running status");

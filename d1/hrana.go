@@ -105,6 +105,24 @@ func (h *Hrana) ensure(ns string) error {
 	return nil
 }
 
+// Destroy deletes the namespace (the whole database) through sqld's admin API. A missing one is not an error.
+func (h *Hrana) Destroy(ns string) error {
+	req, _ := http.NewRequest("DELETE", h.Admin+"/v1/namespaces/"+ns, nil)
+	res, err := h.client().Do(req)
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<16))
+	h.mu.Lock()
+	delete(h.made, ns)
+	h.mu.Unlock()
+	if res.StatusCode >= 300 && res.StatusCode != 404 {
+		return fmt.Errorf("sqld destroy: %d %s", res.StatusCode, strings.TrimSpace(string(b)))
+	}
+	return nil
+}
+
 func hranaArg(v any) map[string]any {
 	switch x := v.(type) {
 	case nil:

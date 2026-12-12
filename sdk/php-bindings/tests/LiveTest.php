@@ -126,12 +126,20 @@ $hello = $b->dispatch('DISPATCH')->get('hello')->fetch('/x');
 check($hello->status === 200 && str_contains($hello->body, 'customer worker: /x'), 'dispatch: a customer worker by name');
 wanting(fn () => $b->dispatch('DISPATCH')->get('../x')->fetch('/'), 'bad_request', 'dispatch: a bad worker name');
 wanting(fn () => $b->dispatch('NOTES')->get('hello')->fetch('/'), 'wrong_kind', 'dispatch: a KV binding is not a dispatch namespace');
+$ld = $b->loader('LOADER')->get('live-hello', 'main.js', ['main.js' => "export default { fetch(req) { return new Response('hello ' + new URL(req.url).pathname); } }"]);
+check($ld->fetch('/x')->body === 'hello /x', 'loader: PHP source runs in an isolate');
+$netw = $b->loader('LOADER')->get('live-net', 'main.js', ['main.js' => "export default { async fetch() { try { await fetch('http://127.0.0.1:1/'); return new Response('reached'); } catch (e) { return new Response('blocked'); } } }"]);
+check($netw->fetch('/')->body === 'blocked', 'loader: the loaded code has no network');
+$envw = $b->loader('LOADER')->get('live-env', 'main.js', ['main.js' => "export default { fetch(req, env) { return new Response(JSON.stringify(Object.keys(env))); } }"]);
+check($envw->fetch('/')->body === '[]', 'loader: the loaded code has no env');
+wanting(fn () => $b->loader('NOTES')->get('x', 'main.js', ['main.js' => 'export default {}'])->fetch('/'), 'wrong_kind', 'loader: a KV binding is not a loader');
+wanting(fn () => $b->loader('LOADER')->get('x', '../main.js', ['../main.js' => 'export default {}'])->fetch('/'), 'bad_request', 'loader: a bad module name');
 $chat = (new Workerkit\Actors\Client($url, null, ['X-Worker' => 'actors-chat']))->actor('chat')->getOrCreate('php-'.getmypid());
 $chat->action('say', 'ann', 'hi from php');
 check(json_encode($chat->action('history')) !== false && str_contains(json_encode($chat->action('history')), 'hi from php'), 'actors: the PHP client calls an actor (class is JavaScript)');
 
 // ---- demos: each script runs against the same bridge and must exit 0 and print its marker
-$demos = ['kv' => 'getWithMetadata', 'r2' => 'big round trip', 'queues' => 'consumer saw', 'cache' => 'evicted', 'service' => 'rpc add(2,3)', 'durable-object' => 'rpc hit', 'ai' => 'echo(', 'analytics' => 'written', 'ratelimit' => 'five calls', 'secrets-store' => 'length', 'workflows' => 'status', 'dispatch' => 'customer worker'];
+$demos = ['kv' => 'getWithMetadata', 'r2' => 'big round trip', 'queues' => 'consumer saw', 'cache' => 'evicted', 'service' => 'rpc add(2,3)', 'durable-object' => 'rpc hit', 'ai' => 'echo(', 'analytics' => 'written', 'ratelimit' => 'five calls', 'secrets-store' => 'length', 'workflows' => 'status', 'dispatch' => 'customer worker', 'loader' => 'hello from a sandbox'];
 foreach ($demos as $name => $marker) {
     if ($name === 'r2' && ! $minio) continue;
     exec('BRIDGE_URL='.escapeshellarg($url).' BRIDGE_TOKEN='.escapeshellarg($token).' php '.escapeshellarg("$root/examples/php-bindings/php/$name.php").' 2>&1', $out, $code);

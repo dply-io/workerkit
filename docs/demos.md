@@ -184,6 +184,13 @@ A Worker drives headless Chrome through the `browser` binding.
 - Run: `workerkit dev examples/browser-shot`
 - Deploy: `workerkit deploy examples/browser-shot`
 
+### loader-sandbox
+
+The Worker Loader in a sandbox: a loaded script answers, another is shown to have no network. Twins: `go-loader`, `rust-loader` (`/hello`, `/net`) and `php-bindings/php/loader.php`.
+
+- Run: `workerkit dev examples/loader-sandbox`
+- Deploy: `workerkit deploy examples/loader-sandbox`
+
 ### loader-and-stubs
 
 The Worker Loader, `unsafe_eval`, and what an unsupported binding does when used.

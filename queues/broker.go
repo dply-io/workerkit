@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/dply-io/workerkit/meter"
 )
 
 // Consumer is one worker's queue() subscription (a [[queues.consumers]] entry).
@@ -212,6 +214,7 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		meter.Add(r, "queue.messages", 1)
 	case "/batch":
 		var req struct {
 			Messages []struct {
@@ -242,6 +245,7 @@ func (b *Broker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, err.Error(), http.StatusInternalServerError)
 				return
 			}
+			meter.Add(r, "queue.messages", 1)
 		}
 	default:
 		http.Error(w, "not found", http.StatusNotFound)

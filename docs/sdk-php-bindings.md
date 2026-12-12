@@ -108,7 +108,7 @@ For other languages: `/v1/<kind>/<BINDING>/<op>`, JSON answers `{"ok":true,"valu
 | Queue consumers, Cron, Tail | works, through a Receiver | the other direction, see below. Verified by `LiveTest.php` (a `php -S` receiver). |
 | Workflow classes, Durable Object classes, actor classes | not PHP | these are Worker code. PHP starts them and reads their results. |
 | Multi-worker | partial | PHP calls several workers (`BACK`, a customer worker, an actors worker) through service and dispatch bindings; PHP itself is not a Worker. |
-| Worker Loader | not exposed | it runs arbitrary code, so the bridge does not offer it. |
+| Worker Loader | works | `$b->loader('LOADER')->get(...)->fetch()`. The loaded code is untrusted: no env, no network, size caps; see below. Verified by `tests/LiveTest.php` against workerd. |
 | Assets, Hyperdrive, Facets, env vars | not exposed | see each binding's page for the PHP route (PDO for Hyperdrive; an assets binding is a fetcher, so `service()->fetch()` should reach it, not run). |
 
 ## Queues, cron and tail: PHP as the handler
@@ -126,5 +126,7 @@ A Worker handler runs inside workerd, so PHP cannot be one. The bridge turns it 
 A 2xx answer acks the batch; an error retries it. Cron runs from the `[triggers] crons` in the bridge's wrangler.toml, and tail events come from the workers that list the bridge in `tail_consumers`. `examples/php-bindings/php/receiver.php` is a working receiver. `PHP_URL` must be reachable from the Worker: locally on loopback, start `serve.sh` with `PHP_URL=http://127.0.0.1:PORT/` (it sets `WORKERKIT_LOCAL_OUTBOUND=1`, which lets the engine's `fetch()` reach private addresses; never set that in production).
 
 Dispatch: `$b->dispatch('DISPATCH')->get('acme')->fetch('/path')` calls the customer worker `customers--acme`. The namespace must be named in `BRIDGE_DISPATCH`; that runs other people's code, so keep it off a public bridge (the hosted demo does).
+
+Worker Loader: `$b->loader('LOADER')->get('hello-v1', 'main.js', ['main.js' => $source])->fetch('/path')` runs `$source` (an ES module, names end in `.js` or `.mjs`) in its own isolate and returns its answer. The binding must be in `BRIDGE_BINDINGS` and `BRIDGE_LOADERS`, and the full token is needed (the read token is refused). Because the code is untrusted, the bridge fixes what it gets: no `env` (PHP cannot pass any, and a request that names `env` or `globalOutbound` is refused with `loader_denied`), no network (`globalOutbound: null`), at most 16 modules and 1 MiB of source, at most 1 MiB of answer, and module names of letters, digits, `_ . -` and `/` only (no `..`, no leading `/`). The bridge adds a digest of the code to the isolate id, so new code under an old id is a new isolate. Not set up for you: CPU and memory limits beyond the engine's own; a loop in the code runs until the engine stops it. The demo is `examples/php-bindings/php/loader.php`.
 
 Not covered: WebSockets, streaming AI output in the client, R2 multipart and range reads, request signing. There is one full token and one read token, not per-binding scopes.

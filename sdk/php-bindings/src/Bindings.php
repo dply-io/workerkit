@@ -34,8 +34,11 @@ class Bindings
     public function queue(string $name): Queue { return new Queue($this, $name); }
     public function cache(string $name): Cache { return new Cache($this, $name); }
     public function service(string $name): Service { return new Service($this, 'service', $name); }
+    /** A Worker's [assets] binding is a fetcher: ->fetch('/index.html'). Needs the binding in BRIDGE_BINDINGS. */
+    public function assets(string $name): Service { return new Service($this, 'service', $name); }
     public function browser(string $name): Service { return new Service($this, 'browser', $name); }
     public function dispatch(string $name): Dispatch { return new Dispatch($this, $name); }
+    public function loader(string $name): Loader { return new Loader($this, $name); }
     public function durableObject(string $name): DurableObject { return new DurableObject($this, $name); }
     public function ai(string $name): Ai { return new Ai($this, $name); }
     public function analytics(string $name): Analytics { return new Analytics($this, $name); }

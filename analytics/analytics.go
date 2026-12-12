@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/dply-io/workerkit/d1"
+	"github.com/dply-io/workerkit/meter"
 )
 
 var nameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
@@ -129,6 +130,37 @@ func (s *Store) Write(tenant, dataset string, points []Point) error {
 	return nil
 }
 
+// Create makes the dataset's table ahead of the first write.
+func (s *Store) Create(tenant, dataset string) error {
+	if !nameRe.MatchString(dataset) {
+		return errors.New("bad dataset name")
+	}
+	if _, err := s.Hrana.Query(ns(tenant), d1.Stmt{SQL: ddl(dataset)}); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	if s.created == nil {
+		s.created = map[string]bool{}
+	}
+	s.created[tenant+"/"+dataset] = true
+	s.mu.Unlock()
+	return nil
+}
+
+// Drop deletes the dataset and its points; the next write makes the table again.
+func (s *Store) Drop(tenant, dataset string) error {
+	if !nameRe.MatchString(dataset) {
+		return errors.New("bad dataset name")
+	}
+	if _, err := s.Hrana.Query(ns(tenant), d1.Stmt{SQL: "DROP TABLE IF EXISTS \"" + dataset + "\""}); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	delete(s.created, tenant+"/"+dataset)
+	s.mu.Unlock()
+	return nil
+}
+
 var forbidden = regexp.MustCompile(`(?i)\b(attach|detach|pragma|load_extension|insert|update|delete|drop|create|alter|replace|vacuum|reindex)\b`)
 
 // Query runs one read-only SELECT (or WITH ... SELECT) against the tenant's datasets and
@@ -192,5 +224,6 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+	meter.Add(r, "analytics.events", int64(len(points)))
 	w.WriteHeader(http.StatusNoContent)
 }

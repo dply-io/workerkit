@@ -1,0 +1,7 @@
+name = "loader-sandbox"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# Worker Loader: run code that arrives at runtime in its own isolate.
+[[worker_loaders]]
+binding = "LOADER"

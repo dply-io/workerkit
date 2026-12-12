@@ -55,3 +55,23 @@ $answer = [401, [], '{"ok":false,"error":{"code":"unauthorized","message":"bad"}
 try { $b->kv('N')->delete('k'); check(false, 'thrown'); } catch (BindingsError $e) { check($e->errorCode === 'unauthorized', 'error code mapped'); }
 $answer = [502, [], '<html>proxy</html>'];
 try { $b->kv('N')->delete('k'); check(false, 'thrown'); } catch (BindingsError $e) { check($e->errorCode === 'bad_response', 'non-bridge answer is bad_response'); }
+
+$answer = [200, ['content-type' => 'text/html'], '<h1>hi</h1>'];
+$r = $b->assets('ASSETS')->fetch('/index.html');
+check($seen['m'] === 'POST' && $seen['url'] === 'http://x/v1/service/ASSETS/fetch?path=%2Findex.html&method=GET' && $r->body === '<h1>hi</h1>', 'assets fetch goes to the bridge service route');
+
+// Worker Loader: the code and its id travel as JSON; there is no field for env or network, so none can be sent
+$answer = [200, ['content-type' => 'text/plain'], 'hello from a sandbox'];
+$w = $b->loader('LOADER')->get('hello-v1', 'main.js', ['main.js' => 'export default { fetch() { return new Response("hi"); } }']);
+$r = $w->fetch('/x?y=1', 'POST', 'in', ['Content-Type' => 'text/plain']);
+$sent = json_decode($seen['body'], true);
+check($seen['m'] === 'POST' && $seen['url'] === 'http://x/v1/loader/LOADER/fetch?path=%2Fx%3Fy%3D1&method=POST' && $r->body === 'hello from a sandbox', 'loader fetch: path and method in the query');
+check($seen['h']['Content-Type'] === 'application/json' && $seen['h']['X-Fwd-Content-Type'] === 'text/plain' && $seen['h']['Authorization'] === 'Bearer tok', 'loader fetch: JSON body, inner content type forwarded, bearer');
+check(array_keys($sent) === ['modules', 'id', 'mainModule', 'compatibilityDate', 'body'] && $sent['id'] === 'hello-v1' && $sent['compatibilityDate'] === '2025-01-01' && $sent['body'] === 'in', 'loader fetch: only id, mainModule, modules, compatibilityDate and body are sent');
+check(! array_key_exists('env', $sent) && ! array_key_exists('globalOutbound', $sent), 'loader fetch: never sends env or globalOutbound');
+$b->loader('LOADER')->get('empty', 'main.js', [])->fetch();
+check(str_contains($seen['body'], '"modules":{}'), 'loader fetch: no modules is an object, so the bridge refuses it as bad_request, not as a list');
+$answer = [403, ['x-bridge-error' => '1'], '{"ok":false,"error":{"code":"loader_not_listed","message":"LOADER is not in BRIDGE_LOADERS"}}'];
+try { $w->fetch(); check(false, 'loader refusal thrown'); } catch (BindingsError $e) { check($e->errorCode === 'loader_not_listed' && $e->status === 403, 'loader: a bridge refusal is a BindingsError'); }
+$answer = [500, ['content-type' => 'text/plain'], 'the sandboxed code threw'];
+check($w->fetch()->status === 500, "loader: the loaded code's own 500 is a Response");

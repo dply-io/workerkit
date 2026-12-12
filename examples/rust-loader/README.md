@@ -21,6 +21,8 @@ Needs rustup's toolchain with the `wasm32-unknown-unknown` target and `cargo ins
 GET /?x=21 -> 42
 ```
 
+`GET /hello` answers `hello from a sandbox` from a loaded script, and `GET /net` loads one that calls `fetch()` and answers `blocked: ...`: the loader-sandbox demo. The scripts are fixed.
+
 ## Notes
 
 No typed API; the binding is driven through js-sys (`get(id, () => options)`, `getEntrypoint().fetch`).

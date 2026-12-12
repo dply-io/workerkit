@@ -6,6 +6,8 @@ import (
 	"io"
 	"net/http"
 	"strings"
+
+	"github.com/dply-io/workerkit/meter"
 )
 
 // Handler serves the D1 client's POST /query and /execute. Resolve maps the bearer token
@@ -67,6 +69,10 @@ func (h Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, err)
 		return
+	}
+	for _, x := range res {
+		meter.Add(r, "d1.rows_read", x.RowsRead)
+		meter.Add(r, "d1.rows_written", x.RowsWrit)
 	}
 	format := r.URL.Query().Get("resultsFormat")
 	out := make([]map[string]any, len(res))

@@ -8,7 +8,8 @@ compatibility_date = "2025-01-01"
 [vars]
 BRIDGE_RPC = "COUNTER.hit"
 BRIDGE_D1_EXEC = "1"   # the d1 demo creates its table; the token is only in the PHP app, which runs fixed scripts
-BRIDGE_BINDINGS = "NOTES,LOG,DB,JOBS,COUNTER,HITS,LIMITER,ORDER,cache:demo"
+BRIDGE_LOADERS = "LOADER"   # Worker Loader bindings PHP may run code through: no env, no network, size caps (the hosted PHP app only runs fixed scripts)
+BRIDGE_BINDINGS = "NOTES,LOG,DB,JOBS,COUNTER,HITS,LIMITER,ORDER,LOADER,cache:demo"
 
 [[kv_namespaces]]
 binding = "NOTES"
@@ -53,3 +54,6 @@ simple = { limit = 3, period = 60 }
 name = "php-order"
 binding = "ORDER"
 class_name = "Order"
+
+[[worker_loaders]]
+binding = "LOADER"

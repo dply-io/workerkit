@@ -23,6 +23,8 @@ workers/examples/go-loader/build.sh && DPLY_TOKEN=... workerkit deploy workers/e
 
 `workerkit deploy` sends the `.wasm` next to `main` as a precompiled module.
 
+`GET /hello` answers `hello from a sandbox` from a loaded script, and `GET /net` loads one that calls `fetch()` and answers `blocked: ...`: the loader-sandbox demo. The scripts are fixed.
+
 ## Notes
 
 None.

@@ -78,6 +78,44 @@ type Driver interface {
 	Stop(w *Worker)
 }
 
+// Meter is the host's usage and admission hook: an embedder implements it to count and to limit.
+// Every method must be cheap; none may call back into the Host.
+type Meter interface {
+	// Request is called for each request routed to a worker (assets included).
+	Request(tenant, name string)
+	// Wake is called before a worker starts. A non-nil error refuses the start: the request
+	// is answered with the error's StatusCode() when it has one (else 503) and its text.
+	Wake(tenant, name string) error
+	// Sleep is called once for every successful Wake, when the worker stops, and when its start failed.
+	Sleep(tenant, name string)
+}
+
+// Egresser is an optional part of a Meter: told, once per request, how many response body bytes
+// the host sent back to the client (assets and proxied responses; not headers).
+// ponytail: a hijacked WebSocket's frames after the upgrade bypass the ResponseWriter and are not counted.
+type Egresser interface {
+	Egress(tenant, name string, n int64)
+}
+
+type egressWriter struct {
+	http.ResponseWriter
+	n int64
+}
+
+func (e *egressWriter) Write(b []byte) (int, error) {
+	n, err := e.ResponseWriter.Write(b)
+	e.n += int64(n)
+	return n, err
+}
+
+func (e *egressWriter) Unwrap() http.ResponseWriter { return e.ResponseWriter }
+
+// StatusError is an error that says which HTTP status a refused wake answers with.
+type StatusError interface {
+	error
+	StatusCode() int
+}
+
 // Host is the router and supervisor.
 type Host struct {
 	Driver  Driver
@@ -88,6 +126,9 @@ type Host struct {
 	Idle    time.Duration // sleep after this long without a request
 	Wall    time.Duration // per-request wall-clock limit (504 past it; WebSocket upgrades exempt); 0 = none
 	OnWake  func(name string, boot time.Duration)
+	// Meter, when set, is told of requests and of each wake and sleep, and may refuse a wake
+	// (see Meter). Nil means no metering and no limits.
+	Meter Meter
 
 	cronMin  int64 // last minute (unix/60) crons were run for
 	alarmMu  sync.Mutex
@@ -321,11 +362,24 @@ func (h *Host) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		http.Error(rw, "no such worker", http.StatusNotFound)
 		return
 	}
+	if h.Meter != nil {
+		h.Meter.Request(w.Tenant, w.Name)
+		if eg, ok := h.Meter.(Egresser); ok {
+			ew := &egressWriter{ResponseWriter: rw}
+			rw = ew
+			defer func() { eg.Egress(w.Tenant, w.Name, ew.n) }()
+		}
+	}
 	if a := w.Cfg.Assets; a != nil && !a.RunWorkerFirst && h.serveAsset(w, rw, r, false) {
 		return
 	}
 	proxy, err := h.acquire(w)
 	if err != nil {
+		var se StatusError
+		if errors.As(err, &se) {
+			http.Error(rw, se.Error(), se.StatusCode())
+			return
+		}
 		log.Printf("worker %s: wake failed: %v", w.Name, err)
 		http.Error(rw, "worker failed to start", http.StatusBadGateway)
 		return
@@ -344,6 +398,11 @@ func (h *Host) acquire(w *Worker) (*httputil.ReverseProxy, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.addr == "" {
+		if h.Meter != nil {
+			if err := h.Meter.Wake(w.Tenant, w.Name); err != nil {
+				return nil, err
+			}
+		}
 		token := randToken()
 		h.mu.Lock()
 		h.tokens[token], h.names[token] = w.Tenant, w.Name
@@ -356,6 +415,9 @@ func (h *Host) acquire(w *Worker) (*httputil.ReverseProxy, error) {
 			delete(h.tokens, token)
 			delete(h.names, token)
 			h.mu.Unlock()
+			if h.Meter != nil {
+				h.Meter.Sleep(w.Tenant, w.Name)
+			}
 			return nil, err
 		}
 		w.addr, w.token, w.internal, w.nonce = addr, token, internal, nonce
@@ -414,6 +476,9 @@ func (h *Host) stopLocked(w *Worker) {
 		return
 	}
 	h.Driver.Stop(w)
+	if h.Meter != nil {
+		h.Meter.Sleep(w.Tenant, w.Name)
+	}
 	h.mu.Lock()
 	delete(h.tokens, w.token)
 	delete(h.names, w.token)

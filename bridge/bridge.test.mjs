@@ -201,3 +201,104 @@ test("BRIDGE_READ_TOKEN may only call read routes", async () => {
   // a short or unset read token is not a token
   for (const t of [undefined, "", "short"]) assert.equal((await call(r2env({ BRIDGE_READ_TOKEN: t }).e, "/v1/kv/NOTES/get?key=a", { token: t || "x" })).status, 401);
 });
+
+test("an assets binding (a bare fetcher) is reachable through the service route", async () => {
+  const e = env({ BRIDGE_BINDINGS: "ASSETS", ASSETS: { fetch: async (r) => new Response("<h1>" + new URL(r.url).pathname + "</h1>", { headers: { "content-type": "text/html" } }) } });
+  const r = await call(e, "/v1/service/ASSETS/fetch?path=" + encodeURIComponent("/index.html"));
+  assert.equal(r.status, 200); assert.equal(await r.text(), "<h1>/index.html</h1>");
+});
+
+// ---- Worker Loader: the loaded code is untrusted, so every limit has a test
+const MAIN = "export default { fetch() { return new Response('hi'); } }";
+const loaderEnv = (extra = {}, answer = (req) => new Response("hi from " + new URL(req.url).pathname)) => {
+  const seen = [];
+  const LOADER = { get: (id, cb) => { seen.push({ id, code: cb() }); return { getEntrypoint: () => ({ fetch: async (req) => answer(req) }) }; } };
+  return { seen, e: env({ BRIDGE_BINDINGS: "LOADER,NOTES", BRIDGE_LOADERS: "LOADER", LOADER, ...extra }) };
+};
+const run = (e, body, q = "", token) => post(e, `/v1/loader/LOADER/fetch${q}`, { id: "t", mainModule: "main.js", modules: { "main.js": MAIN }, ...body }, token);
+
+test("loader: runs the code with no env and no network", async () => {
+  const { e, seen } = loaderEnv();
+  const r = await run(e, {}, "?path=%2Fx");
+  assert.equal(r.status, 200); assert.equal(await r.text(), "hi from /x");
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].code.globalOutbound, null); assert.ok(!("env" in seen[0].code));
+  assert.deepEqual(Object.keys(seen[0].code).sort(), ["compatibilityDate", "globalOutbound", "mainModule", "modules"]);
+  assert.equal(seen[0].code.compatibilityDate, "2025-01-01");
+});
+
+test("loader: it must be listed in BRIDGE_LOADERS (a dispatch-shaped binding is not enough), and needs the full token", async () => {
+  const { e } = loaderEnv({ BRIDGE_LOADERS: "" });
+  assert.equal(await code(await run(e, {})), "loader_not_listed");
+  const l = loaderEnv({ BRIDGE_READ_TOKEN: "r".repeat(32) });
+  assert.equal(await code(await run(l.e, {}, "", "r".repeat(32))), "read_only");
+  assert.equal(await code(await run(l.e, {}, "", "wrong")), "unauthorized");
+  const notExposed = loaderEnv({ BRIDGE_BINDINGS: "NOTES" });
+  assert.equal(await code(await run(notExposed.e, {})), "not_exposed");
+  // and the binding cannot be reached as a dispatch namespace
+  assert.equal(await code(await post(l.e, "/v1/dispatch/LOADER/fetch?worker=x", {})), "dispatch_not_listed");
+});
+
+test("loader: env and globalOutbound can never be passed from PHP", async () => {
+  const { e, seen } = loaderEnv();
+  assert.equal(await code(await run(e, { env: { NOTES: "x" } })), "loader_denied");
+  assert.equal(await code(await run(e, { globalOutbound: "something" })), "loader_denied");
+  assert.equal(await code(await run(e, { globalOutbound: null })), "loader_denied");
+  assert.equal(await code(await run(e, { compatibilityFlags: ["nodejs_compat"] })), "bad_request");
+  assert.equal(seen.length, 0);
+});
+
+test("loader: module names are validated", async () => {
+  const { e, seen } = loaderEnv();
+  for (const n of ["../x.js", "/abs.js", "a//b.js", "a/../b.js", ".hidden.js", "x.txt", "x.js/", "a b.js", "x\u0000.js", "x".repeat(130) + ".js", ""]) {
+    const r = await run(e, { mainModule: n, modules: { [n]: MAIN } });
+    assert.equal(await code(r), "bad_request", JSON.stringify(n));
+  }
+  assert.equal(await code(await run(e, { mainModule: "other.js" })), "bad_request"); // not among modules
+  assert.equal(await code(await run(e, { modules: { "main.js": 5 } })), "bad_request");
+  assert.equal(await code(await run(e, { modules: {} })), "bad_request");
+  assert.equal(await code(await run(e, { modules: [MAIN] })), "bad_request");
+  assert.equal(await code(await run(e, { id: "bad id!" })), "bad_request");
+  assert.equal(await code(await run(e, { compatibilityDate: "latest" })), "bad_request");
+  assert.equal(seen.length, 0);
+  assert.equal((await run(e, { mainModule: "lib/main.mjs", modules: { "lib/main.mjs": MAIN, "lib/util.js": "export const a = 1" } })).status, 200);
+});
+
+test("loader: module count and total size are capped", async () => {
+  const { e, seen } = loaderEnv();
+  const many = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`m${i}.js`, "export {}"]));
+  assert.equal(await code(await run(e, { mainModule: "m0.js", modules: many })), "bad_request");
+  const sixteen = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`m${i}.js`, "export {}"]));
+  assert.equal((await run(e, { mainModule: "m0.js", modules: sixteen })).status, 200);
+  const big = "//" + "x".repeat((1 << 20) - 1000);
+  assert.equal((await run(e, { modules: { "main.js": MAIN, "a.js": big } })).status, 200); // just under 1 MiB
+  assert.equal(await code(await run(e, { modules: { "main.js": MAIN, "a.js": big, "b.js": "//" + "x".repeat(2000) } })), "too_large"); // sum over 1 MiB
+  assert.equal(await code(await run(e, { modules: { "main.js": "//" + "x".repeat(2 << 20) } })), "too_large"); // body over the cap
+  assert.equal(seen.length, 2);
+});
+
+test("loader: the answer is capped, and cannot pose as a bridge error", async () => {
+  const huge = loaderEnv({}, () => new Response("x".repeat((1 << 20) + 1)));
+  assert.equal(await code(await run(huge.e, {})), "loader_output_too_large");
+  const spoof = loaderEnv({}, () => new Response('{"ok":false}', { status: 403, headers: { "x-bridge-error": "1" } }));
+  const r = await run(spoof.e, {});
+  assert.equal(r.status, 403); assert.equal(r.headers.get("x-bridge-error"), null);
+});
+
+test("loader: the same id with other code is another isolate; request fields are passed on", async () => {
+  const got = [];
+  const { e, seen } = loaderEnv({}, async (req) => { got.push([req.method, new URL(req.url).pathname + new URL(req.url).search, req.headers.get("authorization"), req.headers.get("x-a"), await req.text()]); return new Response("ok"); });
+  await run(e, {}); await run(e, {});
+  await run(e, { modules: { "main.js": MAIN + "// v2" } });
+  assert.equal(seen[0].id, seen[1].id); assert.notEqual(seen[1].id, seen[2].id); assert.ok(seen[0].id.startsWith("t:"));
+  const r = await bridge(new Request("http://x/v1/loader/LOADER/fetch?path=%2Fp%3Fa%3D1&method=PUT", { method: "POST", headers: { authorization: "Bearer " + TOKEN, "x-fwd-x-a": "b", "x-fwd-content-type": "text/plain" }, body: JSON.stringify({ id: "t", mainModule: "main.js", modules: { "main.js": MAIN }, body: "payload" }) }), e);
+  assert.equal(r.status, 200);
+  assert.deepEqual(got.at(-1), ["PUT", "/p?a=1", null, "b", "payload"]);
+  assert.equal(await code(await run(e, {}, "?path=//evil.example")), "bad_request");
+});
+
+test("loader: listed in /v1 as a loader", async () => {
+  const { e } = loaderEnv();
+  const r = await (await call(e, "/v1")).json();
+  assert.deepEqual(r.value.bindings.find((b) => b.name === "LOADER"), { name: "LOADER", kind: "loader" });
+});

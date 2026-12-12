@@ -19,6 +19,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/dply-io/workerkit/meter"
 )
 
 // Handler serves the protocol workerd's r2Bucket binding sends to its service:
@@ -188,6 +190,7 @@ func (h Handler) serve(w http.ResponseWriter, r *http.Request, base string) erro
 		}
 		switch q.Method {
 		case "head":
+			meter.Add(r, "r2.class_b", 1)
 			p, err := h.head(base, q.Object)
 			if err != nil {
 				return err
@@ -195,8 +198,10 @@ func (h Handler) serve(w http.ResponseWriter, r *http.Request, base string) erro
 			p.Range = &rng{0, p.Size}
 			return writeProps(w, p, nil, 0)
 		case "get":
+			meter.Add(r, "r2.class_b", 1)
 			return h.get(w, base, q)
 		case "list":
+			meter.Add(r, "r2.class_a", 1)
 			return h.list(w, base, q)
 		}
 	case "PUT":
@@ -217,6 +222,9 @@ func (h Handler) serve(w http.ResponseWriter, r *http.Request, base string) erro
 			return &r2Err{400, 10029, "Metadata missing or invalid", nil}
 		}
 		vsize := r.ContentLength - int64(size)
+		if q.Method != "delete" && q.Method != "abortMultipartUpload" { // deletes and aborts are free
+			meter.Add(r, "r2.class_a", 1)
+		}
 		switch q.Method {
 		case "put":
 			return h.put(w, base, q, r.Body, vsize)

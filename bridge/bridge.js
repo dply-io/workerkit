@@ -15,6 +15,9 @@
 //                    cache get and GET /v1.
 //   BRIDGE_DISPATCH  var. Comma list of dispatch namespace binding names PHP may call a customer worker through (also needs BRIDGE_BINDINGS).
 //                    Anything it reaches is arbitrary customer code: never set it on a public demo.
+//   BRIDGE_LOADERS   var. Comma list of Worker Loader binding names PHP may run code through (also needs BRIDGE_BINDINGS). The code is
+//                    untrusted: it gets no env from the bridge, no network (globalOutbound: null), at most 1 MiB of source in 16 modules
+//                    and 1 MiB of answer. Only PHP-supplied source runs in it; none of the bridge's bindings are reachable.
 //   PHP_URL          var, optional. Where toPhp() posts queue batches, cron ticks and tail events (see below).
 //   BRIDGE_MAX_BODY  var, optional. Largest R2 upload in bytes (default 100 MiB).
 //
@@ -54,8 +57,8 @@ async function readBytes(req, max) {
   for (const c of chunks) { out.set(c, o); o += c.length; }
   return out;
 }
-const readJson = async (req) => {
-  const b = await readBytes(req, LIM.json);
+const readJson = async (req, max = LIM.json) => {
+  const b = await readBytes(req, max);
   if (!b.length) return {};
   try { const v = JSON.parse(new TextDecoder().decode(b)); if (v === null || typeof v !== "object") throw 0; return v; } catch { throw bad("body must be a JSON object"); }
 };
@@ -273,6 +276,11 @@ const kinds = {
       async "GET fetch"(b, req, q) { return dispatchFetch(this, b, req, q); },
     },
   },
+  // a Worker Loader has only get(id, callback), like a dispatch namespace: told apart by BRIDGE_LOADERS
+  loader: {
+    is: (b) => has("get")(b) && !has("put")(b) && !has("idFromName")(b) && !has("run")(b) && !has("create")(b),
+    ops: { async "POST fetch"(b, req, q) { return loaderFetch(this, b, req, q); } },
+  },
   ai: {
     is: has("run"),
     ops: {
@@ -407,6 +415,50 @@ function dispatchFetch(ctx, b, req, q) {
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/i.test(w)) throw bad("bad ?worker=");
   return forward(req, q, b.get(w));
 }
+// ---- Worker Loader: run PHP-supplied source in its own isolate. The code is untrusted, so the options are an
+// allow-list: no env, no globalOutbound (always null: no network), no flags. Anything else is refused.
+const LOADER = { bytes: 1 << 20, modules: 16, out: 1 << 20 };
+const MODULE_NAME = /^[A-Za-z0-9_][A-Za-z0-9_.-]*(\/[A-Za-z0-9_][A-Za-z0-9_.-]*)*\.m?js$/;
+const LOADER_KEYS = new Set(["id", "mainModule", "modules", "compatibilityDate", "body"]);
+async function loaderFetch(ctx, b, req, q) {
+  if (!list(ctx.env.BRIDGE_LOADERS).includes(ctx.name)) throw new Fail(403, "loader_not_listed", `${ctx.name} is not in BRIDGE_LOADERS`);
+  const o = await readJson(req, LOADER.bytes + 65536);
+  for (const k of Object.keys(o)) {
+    if (k === "env" || k === "globalOutbound") throw new Fail(403, "loader_denied", `${k} cannot be set through the bridge: the loaded code gets no bindings and no network`);
+    if (!LOADER_KEYS.has(k)) throw bad(`unknown field ${k}`);
+  }
+  if (typeof o.id !== "string" || !/^[A-Za-z0-9_.:-]{1,128}$/.test(o.id)) throw bad("id must be 1-128 of A-Za-z0-9_.:-");
+  const date = o.compatibilityDate ?? "2025-01-01";
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw bad("compatibilityDate must be YYYY-MM-DD");
+  const names = o.modules && typeof o.modules === "object" && !Array.isArray(o.modules) ? Object.keys(o.modules) : null;
+  if (!names || !names.length) throw bad("modules must be an object of name: source");
+  if (names.length > LOADER.modules) throw bad(`at most ${LOADER.modules} modules`);
+  let total = 0;
+  for (const n of names) {
+    if (n.length > 128 || !MODULE_NAME.test(n)) throw bad(`bad module name ${JSON.stringify(n.slice(0, 40))}: use letters, digits, _ . - and /, ending in .js or .mjs`);
+    if (typeof o.modules[n] !== "string") throw bad(`module ${n} must be a string of source`);
+    total += enc.encode(o.modules[n]).length;
+  }
+  if (total > LOADER.bytes) throw new Fail(413, "too_large", `modules over ${LOADER.bytes} bytes`);
+  if (typeof o.mainModule !== "string" || !names.includes(o.mainModule)) throw bad("mainModule must be one of modules");
+  if (o.body !== undefined && typeof o.body !== "string") throw bad("body must be a string");
+  // loaded workers are cached by id: the digest of the code is part of it, so new code under an old id is a new isolate
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(JSON.stringify([date, o.mainModule, names.sort().map((n) => [n, o.modules[n]])]))));
+  const id = `${o.id}:${Array.from(digest.slice(0, 12), (x) => x.toString(16).padStart(2, "0")).join("")}`;
+  const worker = b.get(id, () => ({ compatibilityDate: date, mainModule: o.mainModule, modules: o.modules, globalOutbound: null }));
+  const q2 = new URLSearchParams(q);
+  if (!q2.has("method")) q2.set("method", "GET");
+  const h = new Headers(req.headers);
+  h.delete("content-type"); // the inner type is X-Fwd-Content-Type
+  const res = await forward(new Request(req.url, { method: "POST", headers: h, body: o.body === undefined ? undefined : enc.encode(o.body) }), q2, worker.getEntrypoint());
+  // the answer is untrusted too: buffer it under a cap rather than stream whatever the code writes
+  let out;
+  try { out = await readBytes(res, LOADER.out); } catch (e) { if (e instanceof Fail) throw new Fail(502, "loader_output_too_large", `the loaded code answered over ${LOADER.out} bytes`); throw e; }
+  const headers = new Headers(res.headers);
+  headers.delete("content-length");
+  headers.delete("content-encoding");
+  return new Response([101, 204, 205, 304].includes(res.status) ? null : out, { status: res.status === 101 ? 502 : res.status, headers });
+}
 function browserFetch(b, req, q) {
   if (req.headers.get("upgrade")) throw bad("no WebSocket through the bridge");
   return forward(req, q, b);
@@ -468,7 +520,7 @@ export async function bridge(req, env) {
 
     if (kind === undefined || kind === "") {
       const have = exposed.filter((n) => n.startsWith("cache:") || (env[n] !== null && typeof env[n] === "object") || typeof env[n] === "function");
-      return ok({ bindings: have.map((n) => ({ name: n, kind: n.startsWith("cache:") ? "cache" : list(env.BRIDGE_DISPATCH).includes(n) ? "dispatch" : Object.keys(kinds).find((k) => kinds[k].is(env[n])) ?? "unknown" })) });
+      return ok({ bindings: have.map((n) => ({ name: n, kind: n.startsWith("cache:") ? "cache" : list(env.BRIDGE_DISPATCH).includes(n) ? "dispatch" : list(env.BRIDGE_LOADERS).includes(n) ? "loader" : Object.keys(kinds).find((k) => kinds[k].is(env[n])) ?? "unknown" })) });
     }
     if (extra.length || !name || !op) throw new Fail(404, "not_found", "use /v1/<kind>/<binding>/<op>");
     const handler = (kind === "cache" ? cacheOps : kinds[kind]?.ops)?.[`${req.method} ${op}`];

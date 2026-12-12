@@ -14,4 +14,6 @@ binding = "UNSAFE_EVAL"
 
 Neither crosses a tenant boundary: they run inside the tenant's own pod under the pod's limits.
 
+PHP reaches the Loader through the bridge with no env and no network (see `sdk-php-bindings.md`). Demo in each language: `loader-sandbox` (JS), `go-loader`, `rust-loader`, `php-bindings/php/loader.php`: all load fixed scripts, one answers `hello from a sandbox`, one tries `fetch()` and is blocked.
+
 Sample: `examples/loader-and-stubs`, `sh scripts/try-loader.sh`. Tests: `go test ./config ./workerd` (parsing and the generated config).

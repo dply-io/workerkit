@@ -54,6 +54,7 @@ var descriptions = map[string]string{
 	"dispatch":         "A platform worker that runs each customer's own worker by name. Deploys customers--acme, customers--bob and dispatch-platform.",
 	"multi-worker":     "Three workers: service bindings (default and named entrypoint with props), a queue one produces and another consumes, and a Workflow. Deploys mw-notify, mw-store and mw-api.",
 	"php-bindings":     "A bridge Worker that exposes its bindings over authenticated HTTP, for PHP and Laravel (workers/sdk/php-bindings). Deploys php-back and php-bridge; set a BRIDGE_TOKEN secret first.",
+	"loader-sandbox":   "The Worker Loader: loads fixed scripts into their own isolates, one answers, one tries fetch() and is blocked (no network).",
 	"tail":             "A producer worker whose every invocation is reported to a consumer's tail() handler. Deploys tail-consumer and tail-producer.",
 }
 

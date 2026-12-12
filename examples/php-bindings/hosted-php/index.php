@@ -11,6 +11,7 @@ $demos = [
     'workflows' => 'Workflows: start one and poll it to completion',
     'ratelimit' => 'Rate limiting: five calls against 3 a minute',
     'analytics' => 'Analytics Engine: write a data point',
+    'loader' => 'Worker Loader: run code in a sandbox with no network',
 ];
 $name = trim(parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/', '/');
 if ($name === 'health') {

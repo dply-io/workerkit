@@ -45,6 +45,7 @@ var live = map[string][]step{
 	"kv-counter":       {get("/", "")},
 	"kv-notes":         {{"PUT", "/notes/a1", "hello", "", 0}, get("/notes/a1", "hello")},
 	"loader-and-stubs": {get("/", ""), get("/run?x=21", "")},
+	"loader-sandbox":   {get("/hello", "hello from a sandbox"), get("/net", "blocked")},
 	"queue-jobs":       {{"POST", "/send", `{"n":1}`, "", 0}},
 	"r2-files":         {{"PUT", "/f/demo/hello.txt", "hello world", "", 0}, get("/f/demo/hello.txt", "hello world")},
 	"ratelimit-api":    {get("/?key=live-test", "")},
