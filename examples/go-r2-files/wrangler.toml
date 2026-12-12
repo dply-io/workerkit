@@ -1,0 +1,7 @@
+name = "go-r2-files"
+main = ".dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "files"

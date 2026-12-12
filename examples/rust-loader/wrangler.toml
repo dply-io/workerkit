@@ -1,0 +1,6 @@
+name = "rust-loader"
+main = "dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[worker_loaders]]
+binding = "LOADER"

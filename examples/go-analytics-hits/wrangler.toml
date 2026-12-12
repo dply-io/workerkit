@@ -1,0 +1,7 @@
+name = "go-analytics-hits"
+main = ".dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[analytics_engine_datasets]]
+binding = "HITS"
+dataset = "go_page_hits"

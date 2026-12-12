@@ -17,6 +17,7 @@ import (
 type Params struct {
 	Config     *config.Config
 	Script     string            // file name of the bundled ES module, next to the config
+	Wasm       []string          // precompiled WebAssembly modules next to the config, importable as "./<file>"
 	Listen     string            // 127.0.0.1:port workerd serves HTTP on
 	Gateway    string            // host:port of the binding gateway (KV, ...)
 	Token      string            // tenant bearer token workerd injects on every gateway call
@@ -230,6 +231,9 @@ func Render(p Params) string {
 // everything from the user's script.
 func (p Params) modules() string {
 	m := "(name = \"dply-wrap.js\", esModule = embed \"dply-wrap.js\"), " + fmt.Sprintf("(name = \"worker.js\", esModule = embed %s)", q(p.Script))
+	for _, f := range p.Wasm {
+		m += fmt.Sprintf(", (name = %s, wasm = embed %s)", q(f), q(f))
+	}
 	return m
 }
 
@@ -288,14 +292,15 @@ func sortedKeys(m map[string]string) []string {
 // RateLimitJS is the internal module behind a ratelimits binding: limit({key}) asks the
 // gateway, which counts per key in a fixed window.
 const RateLimitJS = `export default function (env) {
-  return {
+  // the class name is what typed SDKs (workers-rs) check before they accept the binding
+  return new (class Ratelimit {
     async limit(opts) {
       if (!opts || typeof opts.key !== "string") throw new TypeError("limit() needs { key: string }");
       const res = await env.gw.fetch("http://rl/limit", { method: "POST", body: JSON.stringify({ key: opts.key }) });
       if (!res.ok) throw new Error("rate limit service: " + res.status);
       return { success: (await res.json()).success };
-    },
-  };
+    }
+  })();
 }
 `
 
@@ -444,8 +449,10 @@ const SvcJS = SerJS + `export default function (env) {
     if (out.error) throw dec(out.error);
     return dec(out.result);
   };
-  return new Proxy({}, {
+  class Fetcher {} // typed SDKs (workers-rs) check the class name
+  return new Proxy(new Fetcher(), {
     get(_, p) {
+      if (p === "constructor") return Fetcher;
       if (typeof p !== "string" || p === "then") return undefined;
       if (p === "fetch") return (input, init) => env.gw.fetch(input, init);
       return (...args) => rpc(p, args);
@@ -479,20 +486,23 @@ const DispatchJS = SerJS + `export default function (env) {
       },
     });
   };
-  return { get: (name) => stub(name) };
+  return new (class DynamicDispatcher { // the class name is what typed SDKs (workers-rs) check
+    get(name) { return stub(name); }
+  })();
 }
 `
 
 // SecretsStoreJS is the module behind a secrets_store_secrets binding: get() reads the secret
 // from the host at call time, so a rotated value applies without a restart.
 const SecretsStoreJS = `export default function (env) {
-  return {
+  // a real secrets-store binding is a Fetcher; typed SDKs (workers-rs) check the class name
+  return new (class Fetcher {
     async get() {
       const res = await env.gw.fetch("http://ss/get");
       if (!res.ok) throw new Error(res.status === 404 ? "secret not found in the store" : "secrets store error " + res.status);
       return await res.text();
-    },
-  };
+    }
+  })();
 }
 `
 
@@ -567,7 +577,7 @@ export default function (env) {
 // AIJS is the internal module behind the ai binding: run(model, inputs, options) goes to the
 // gateway, which talks to the operator's OpenAI-compatible endpoint.
 const AIJS = `export default function (env) {
-  return {
+  return new (class Ai { // the class name is what typed SDKs (workers-rs) check
     async run(model, inputs, options) {
       const res = await env.gw.fetch("http://ai/run", { method: "POST", body: JSON.stringify({ model, inputs: inputs ?? {}, options: options ?? {} }) });
       if (!res.ok) {
@@ -575,11 +585,11 @@ const AIJS = `export default function (env) {
         throw new Error(res.status === 404 && text === "unknown binding" ? "Workers AI is not configured on this dply base (the operator sets AI_BASE_URL)" : text || "Workers AI error " + res.status);
       }
       return inputs?.stream ? res.body : await res.json();
-    },
-    async models() { return []; },
-    gateway() { throw new Error("AI Gateway is not supported on dply base"); },
-    autorag() { throw new Error("AutoRAG / AI Search is not supported on dply base"); },
-  };
+    }
+    async models() { return []; }
+    gateway() { throw new Error("AI Gateway is not supported on dply base"); }
+    autorag() { throw new Error("AutoRAG / AI Search is not supported on dply base"); }
+  })();
 }
 `
 

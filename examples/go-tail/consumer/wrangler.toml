@@ -1,0 +1,7 @@
+name = "go-tail-consumer"
+main = ".dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "EVENTS"
+id = "go-tail-events"

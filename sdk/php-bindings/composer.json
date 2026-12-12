@@ -1,0 +1,10 @@
+{
+  "name": "workerkit/bindings",
+  "description": "PHP/Laravel client for the workerkit bridge Worker: KV, R2, D1, Queues, Cache, services, Durable Objects, AI and more over HTTP.",
+  "type": "library",
+  "license": "Apache-2.0",
+  "require": { "php": ">=8.1", "ext-curl": "*", "ext-json": "*" },
+  "autoload": { "psr-4": { "Workerkit\\Bindings\\": "src/" }, "files": ["src/Handles.php"] },
+  "extra": { "laravel": { "providers": ["Workerkit\\Bindings\\Laravel\\BindingsServiceProvider"], "aliases": { "Bindings": "Workerkit\\Bindings\\Laravel\\Facade" } } },
+  "scripts": { "test": "php tests/BindingsTest.php && php tests/LiveTest.php" }
+}

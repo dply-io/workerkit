@@ -1,0 +1,22 @@
+name = "go-queue-jobs"
+main = ".dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[queues.producers]]
+binding = "JOBS"
+queue = "go-jobs"
+
+[[queues.consumers]]
+queue = "go-jobs"
+max_batch_size = 2
+max_batch_timeout = 1
+max_retries = 1
+dead_letter_queue = "go-dead"
+
+[[queues.consumers]]
+queue = "go-dead"
+max_batch_timeout = 1
+
+[[kv_namespaces]]
+binding = "LOG"
+id = "go-log"

@@ -82,12 +82,6 @@ All run against `actors-chat` served locally (`workerkit serve examples/actors-c
 - `rust-chat-cli`: `cargo run -p rust-chat-cli -- --room demo say ann hi`, `history [N]`, `watch [SECS]` (live `message` events), `chat WHO` (stdin lines become messages over the socket).
 - `rust-http-backend`: a stateless HTTP server whose state is the actor. `PORT=3000 cargo run -p rust-http-backend`, then `POST /rooms/<room>/messages` with `{"who","text"}` and `GET /rooms/<room>/messages`.
 
-## A Rust worker on workerd (not built here)
+## A Rust worker on workerd
 
-Running Rust inside the runtime means the `worker` crate (workers-rs) compiled to `wasm32-unknown-unknown` and packaged by `worker-build` into a module workerd loads. That was not done: this machine has a Homebrew `cargo`/`rustc` 1.96 whose sysroot has no `wasm32-unknown-unknown` standard library (`rustc --target wasm32-unknown-unknown` fails with "can't find crate for `std`"), and `worker-build` is not installed. Needed:
-
-1. a rustup-managed toolchain on `PATH` with `rustup target add wasm32-unknown-unknown` (or a Rust distribution that ships that target);
-2. `cargo install worker-build` (it fetches `wasm-bindgen` and, optionally, `wasm-opt`);
-3. a worker crate (`crate-type = ["cdylib"]`, `worker` dependency) whose `wrangler.toml` sets `main = "build/worker/shim.mjs"` and `build.command = "worker-build --release"`.
-
-workers-rs can also define a Durable Object (`#[durable_object]`), which would sit beside the JS `Actor` class; whether workerkit's host wrapper (alarm tracking, class migrations) handles it is untested and unverified.
+Writing the Worker itself in Rust (the `worker` crate, workers-rs, compiled to WebAssembly) works: `workerkit serve`, `dev` and `deploy` run it with every binding workers-rs supports. See [Rust Workers (workers-rs) on workerkit](sdk-rust-worker.md) and the `examples/rust-*` examples. A `#[durable_object]` class runs under workerkit's host wrapper unchanged (`rust-do`: SQLite, an alarm and a hibernating WebSocket). The actors wrapper itself (`@workerkit/actors`) is still JavaScript; this crate is its client.

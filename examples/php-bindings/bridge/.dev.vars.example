@@ -1,0 +1,2 @@
+BRIDGE_TOKEN=change-me-to-a-long-random-string
+SECRETS_STORE__prod__php_demo_key=a-demo-secret

@@ -16,12 +16,14 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -132,6 +134,23 @@ func (h *Host) Deploy(tenant, name string, wrangler []byte, wranglerFile string,
 
 // DeployAssets is Deploy with static assets (request path -> content), for configs with [assets].
 func (h *Host) DeployAssets(tenant, name string, wrangler []byte, wranglerFile string, script []byte, assets map[string][]byte) error {
+	return h.DeployModules(tenant, name, wrangler, wranglerFile, script, assets, nil)
+}
+
+// wasmName is a precompiled WebAssembly module's file name: a bare name, so it cannot escape the worker's directory.
+var wasmName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*\.wasm$`)
+
+// IsWasmName reports whether name is a bare *.wasm file name, as DeployModules accepts.
+func IsWasmName(name string) bool { return wasmName.MatchString(name) }
+
+// DeployModules is DeployAssets with precompiled WebAssembly modules (file name -> bytes) that the script
+// imports (`import mod from "./go.wasm"`): workerd refuses to compile wasm from bytes at runtime.
+func (h *Host) DeployModules(tenant, name string, wrangler []byte, wranglerFile string, script []byte, assets, modules map[string][]byte) error {
+	for f := range modules {
+		if !wasmName.MatchString(f) {
+			return fmt.Errorf("module %q: need a bare file name ending in .wasm", f)
+		}
+	}
 	if !validName(name) {
 		return fmt.Errorf("worker name must be 1-63 chars of a-z, 0-9, -")
 	}
@@ -157,10 +176,21 @@ func (h *Host) DeployAssets(tenant, name string, wrangler []byte, wranglerFile s
 		return err
 	}
 	defer os.RemoveAll(tmp) // no-op after a successful rename
-	sum := sha256.Sum256(append(append([]byte(wranglerFile+"\x00"), wrangler...), script...))
+	hash := sha256.New()
+	hash.Write(append(append([]byte(wranglerFile+"\x00"), wrangler...), script...))
+	for _, f := range slices.Sorted(maps.Keys(modules)) {
+		hash.Write([]byte(f))
+		hash.Write(modules[f])
+	}
+	sum := hash.Sum(nil)
 	ver := Version{ID: hex.EncodeToString(sum[:8]), Timestamp: time.Now().UTC().Format(time.RFC3339)}
 	vb, _ := json.Marshal(ver)
 	for f, data := range map[string][]byte{wranglerFile: wrangler, "worker.js": script, "owner": []byte(tenant), "version.json": vb} {
+		if err := os.WriteFile(filepath.Join(tmp, f), data, 0o600); err != nil {
+			return err
+		}
+	}
+	for f, data := range modules {
 		if err := os.WriteFile(filepath.Join(tmp, f), data, 0o600); err != nil {
 			return err
 		}

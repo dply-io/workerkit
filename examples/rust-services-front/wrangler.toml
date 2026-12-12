@@ -1,0 +1,7 @@
+name = "rs-svc-front"
+main = "dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[services]]
+binding = "BACK"
+service = "rs-svc-back"

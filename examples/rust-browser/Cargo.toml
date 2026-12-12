@@ -1,0 +1,26 @@
+[package]
+name = "rust-browser"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+worker = { version = "0.9", features = ["queue", "d1"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+js-sys = "0.3"
+futures-util = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+tokio = { version = "1", default-features = false, features = ["io-util"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+# a standalone crate: the workers/ workspace holds only the native Rust crates
+[workspace]

@@ -1,0 +1,6 @@
+name = "go-send-email"
+main = ".dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[send_email]]
+name = "EMAIL"

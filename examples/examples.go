@@ -11,7 +11,9 @@ import (
 	"strings"
 )
 
-//go:embed all:*
+// Not all:* — a Go example's build output (.dist/, a multi-MB wasm) must stay out of the binary.
+//
+//go:embed * assets-site/public/_headers assets-site/public/_redirects
 var files embed.FS
 
 // Example is a worker ready for the host's deploy API: the wrangler.toml, its one bundled script and
@@ -28,7 +30,7 @@ type Example struct {
 }
 
 // entries names, for a multi-worker example, the member a visitor starts at (deployed last).
-var entries = map[string]string{"services": "front", "dispatch": "platform", "tail": "producer", "multi-worker": "api"}
+var entries = map[string]string{"services": "front", "dispatch": "platform", "tail": "producer", "multi-worker": "api", "php-bindings": "bridge"}
 
 var descriptions = map[string]string{
 	"kv-counter":       "Counts requests in a KV namespace and greets with a variable.",
@@ -51,6 +53,7 @@ var descriptions = map[string]string{
 	"services":         "Two workers: front calls back by fetch and by RPC (service bindings). Deploys svc-back and svc-front.",
 	"dispatch":         "A platform worker that runs each customer's own worker by name. Deploys customers--acme, customers--bob and dispatch-platform.",
 	"multi-worker":     "Three workers: service bindings (default and named entrypoint with props), a queue one produces and another consumes, and a Workflow. Deploys mw-notify, mw-store and mw-api.",
+	"php-bindings":     "A bridge Worker that exposes its bindings over authenticated HTTP, for PHP and Laravel (workers/sdk/php-bindings). Deploys php-back and php-bridge; set a BRIDGE_TOKEN secret first.",
 	"tail":             "A producer worker whose every invocation is reported to a consumer's tail() handler. Deploys tail-consumer and tail-producer.",
 }
 
@@ -61,6 +64,9 @@ var (
 
 // load reads the worker in dir (wrangler.toml, src/index.js, assets); ok is false when dir has no wrangler.toml.
 func load(dir string) (e Example, ok bool) {
+	if _, err := files.ReadFile(dir + "/go/main.go"); err == nil {
+		return e, false // a Go worker is built (build.sh), not bundled: it deploys with `workerkit deploy <dir>`
+	}
 	w, err := files.ReadFile(dir + "/wrangler.toml")
 	if err != nil {
 		return e, false
@@ -94,8 +100,8 @@ func All() []Example {
 			continue
 		}
 		e, ok := load(d.Name())
-		if ok && e.Script == "" && len(e.Assets) == 0 {
-			continue
+		if ok && (e.Script == "" && len(e.Assets) == 0 || strings.Contains(e.Wrangler, `main = "dist/`)) {
+			continue // not deployable from here (the go-kv, rust-* examples need a build, whose wasm is never committed)
 		}
 		if !ok { // several workers, one per subdirectory; the entry point goes last
 			subs, _ := files.ReadDir(d.Name())

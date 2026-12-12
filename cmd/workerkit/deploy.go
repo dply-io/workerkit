@@ -38,6 +38,13 @@ func deployBody(cfgFile string) (name string, body map[string]any, err error) {
 			return "", nil, fmt.Errorf("%w (main must be the bundled module: run `npx wrangler deploy --dry-run --outdir dist` and point main at dist/index.js)", err)
 		}
 		body["script"] = string(s)
+		if mods := readWasm(filepath.Join(dir, filepath.Dir(cfg.Main))); len(mods) > 0 {
+			enc := map[string]string{}
+			for f, b := range mods {
+				enc[f] = base64.StdEncoding.EncodeToString(b)
+			}
+			body["modules"] = enc
+		}
 	}
 	if cfg.Assets != nil && cfg.Assets.Directory != "" {
 		files, err := readAssets(filepath.Join(dir, cfg.Assets.Directory))
@@ -128,4 +135,17 @@ func envOr(k, d string) string {
 func fatal(m string) {
 	fmt.Fprintln(os.Stderr, "workerkit deploy:", m)
 	os.Exit(1)
+}
+
+// readWasm returns the precompiled .wasm files in dir (next to the worker's main script) by file name:
+// the script imports them (`import mod from "./go.wasm"`) and workerd cannot compile wasm at runtime.
+func readWasm(dir string) map[string][]byte {
+	files, _ := filepath.Glob(filepath.Join(dir, "*.wasm"))
+	out := map[string][]byte{}
+	for _, f := range files {
+		if b, err := os.ReadFile(f); err == nil {
+			out[filepath.Base(f)] = b
+		}
+	}
+	return out
 }

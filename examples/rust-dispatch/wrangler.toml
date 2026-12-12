@@ -1,0 +1,8 @@
+name = "rs-dispatch-platform"
+main = "dist/worker.js"
+compatibility_date = "2025-01-01"
+
+# env.DISPATCHER.get("acme") reaches the worker "customers--acme"
+[[dispatch_namespaces]]
+binding = "DISPATCHER"
+namespace = "customers"

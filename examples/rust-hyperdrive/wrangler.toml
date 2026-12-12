@@ -1,0 +1,9 @@
+name = "rust-hyperdrive"
+main = "dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[hyperdrive]]
+binding = "DB"
+id = "dply-base-demo"
+# For `workerkit dev`: CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_DB overrides this.
+localConnectionString = "postgres://postgres@127.0.0.1:5432/postgres"

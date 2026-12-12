@@ -316,6 +316,7 @@ func tryLoadApp(h *host.Host, cfgFile string, secrets map[string]map[string]stri
 			return "", err
 		}
 	}
+	modules := readWasm(filepath.Join(dir, filepath.Dir(cfg.Main)))
 	cfgText, _ := os.ReadFile(cfgFile)
 	secrets[cfg.Name] = devVars(filepath.Join(dir, ".dev.vars"))
 	for k, v := range secrets[cfg.Name] {
@@ -334,7 +335,7 @@ func tryLoadApp(h *host.Host, cfgFile string, secrets map[string]map[string]stri
 			secrets[cfg.Name]["__hd_"+hd.Binding] = v
 		}
 	}
-	if err := h.DeployAssets("local", cfg.Name, cfgText, filepath.Base(cfgFile), script, assets); err != nil {
+	if err := h.DeployModules("local", cfg.Name, cfgText, filepath.Base(cfgFile), script, assets, modules); err != nil {
 		return "", err
 	}
 	return cfg.Name, nil

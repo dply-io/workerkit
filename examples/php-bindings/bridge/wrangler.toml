@@ -1,0 +1,80 @@
+name = "php-bridge"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# The bridge: PHP (or anything with HTTP) reaches the bindings below through this Worker.
+# BRIDGE_TOKEN is a secret (>= 16 chars): `wrangler secret put BRIDGE_TOKEN`, locally a .dev.vars line.
+# Only the bindings named in BRIDGE_BINDINGS are reachable; delete the ones you do not want exposed.
+[vars]
+BRIDGE_RPC = "BACK.add,BACK.greet,COUNTER.hit"   # RPC is denied unless the exact Binding.method is listed
+BRIDGE_SECRETS = "KEY"                            # Secrets Store bindings whose value PHP may read
+BRIDGE_D1_EXEC = "1"                              # demo only: lets the d1 demo create a table. Leave it off in production.
+# BRIDGE_READ_TOKEN: optional second secret that may only call read routes (kv get/list, r2 get/head/list, cache get)
+BRIDGE_BINDINGS = "NOTES,LOG,FILES,DB,JOBS,BACK,COUNTER,AI,HITS,LIMITER,KEY,ORDER,EMAIL,BROWSER,cache:demo"
+
+[[kv_namespaces]]
+binding = "NOTES"
+id = "php-notes"
+
+[[kv_namespaces]]
+binding = "LOG"
+id = "php-log"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "files"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "php-demo"
+database_id = "php-demo-db"
+
+[[queues.producers]]
+binding = "JOBS"
+queue = "php-jobs"
+
+[[queues.consumers]]
+queue = "php-jobs"
+max_batch_size = 2
+max_batch_timeout = 1
+
+# a service binding: fetch and RPC (the php-back worker, deployed with this one)
+[[services]]
+binding = "BACK"
+service = "php-back"
+
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "Counter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Counter"]
+
+[ai]
+binding = "AI"
+
+[[analytics_engine_datasets]]
+binding = "HITS"
+dataset = "php_hits"
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "2001"
+simple = { limit = 3, period = 60 }
+
+[[secrets_store_secrets]]
+binding = "KEY"
+store_id = "prod"
+secret_name = "php_demo_key"
+
+[[workflows]]
+name = "php-order"
+binding = "ORDER"
+class_name = "Order"
+
+[[send_email]]
+name = "EMAIL"
+
+[browser]
+binding = "BROWSER"

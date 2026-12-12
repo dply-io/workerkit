@@ -1,0 +1,8 @@
+name = "go-dispatch-platform"
+main = ".dist/worker.js"
+compatibility_date = "2025-01-01"
+
+# env.DISPATCHER.Get("acme") reaches the worker "customers--acme" of the same account (examples/dispatch/acme).
+[[dispatch_namespaces]]
+binding = "DISPATCHER"
+namespace = "customers"

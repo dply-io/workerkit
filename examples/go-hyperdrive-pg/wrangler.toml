@@ -1,0 +1,8 @@
+name = "go-hyperdrive-pg"
+main = ".dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[hyperdrive]]
+binding = "DB"
+id = "dply-base-demo"
+localConnectionString = "postgres://app.demo:password@127.0.0.1:6432/app"

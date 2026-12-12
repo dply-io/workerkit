@@ -4,7 +4,7 @@ A Go program running inside a Worker. The Go code is compiled to WebAssembly (WA
 
 ## Prerequisites
 
-Go 1.24 or newer (for `go:wasmexport`) and a `workerd` binary in `WORKERD_BIN`. `workerkit serve` cannot load a precompiled wasm module yet, so `run.sh` starts bare workerd instead.
+Go 1.24 or newer (for `go:wasmexport`) and a `workerd` binary in `WORKERD_BIN`. `run.sh` starts bare workerd; `workerkit serve` and `deploy` can now load a precompiled `.wasm` next to `main` too (see [go-kv](../go-kv), which also does I/O).
 
 ## Run
 
@@ -28,7 +28,7 @@ Listening on http://127.0.0.1:18720
 
 ## Deploy
 
-Not deployable with `workerkit deploy` yet (same reason). See [docs/workers/sdk-go.md](../../../docs/workers/sdk-go.md).
+Needs a wrangler.toml and a bundled shim to deploy; [go-kv](../go-kv) shows the layout. See [docs/workers/sdk-go.md](../../../docs/workers/sdk-go.md).
 
 ## Not covered
 

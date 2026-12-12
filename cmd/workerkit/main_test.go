@@ -187,3 +187,15 @@ func TestFingerprint(t *testing.T) {
 		}
 	}
 }
+
+// The deploy body carries the .wasm files next to main, base64 in "modules".
+func TestDeployBodyWasm(t *testing.T) {
+	d := t.TempDir()
+	write(t, d+"/wrangler.toml", "name = \"g\"\nmain = \"dist/worker.js\"\ncompatibility_date = \"2025-01-01\"\n")
+	write(t, d+"/dist/worker.js", "export default {}")
+	write(t, d+"/dist/go.wasm", "\x00asm")
+	_, body, err := deployBody(d + "/wrangler.toml")
+	if err != nil || body["modules"].(map[string]string)["go.wasm"] != "AGFzbQ==" {
+		t.Fatalf("%v %v", body, err)
+	}
+}

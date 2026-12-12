@@ -1,0 +1,10 @@
+name = "go-tail-producer"
+main = ".dist/worker.js"
+compatibility_date = "2025-01-01"
+
+# every invocation of this worker is reported to go-tail-consumer's Tail handler
+tail_consumers = [{ service = "go-tail-consumer" }]
+
+[[services]]
+binding = "CONSUMER"
+service = "go-tail-consumer"

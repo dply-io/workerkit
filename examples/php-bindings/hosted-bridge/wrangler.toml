@@ -1,0 +1,55 @@
+name = "php-bridge"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# The bridge the hosted PHP demos (../hosted-php) call, deployed to dply base as demo-php-bridge.
+# Only bindings that are safe in a public demo: no AI, email, browser, R2 or secrets.
+# BRIDGE_TOKEN is a secret, set with the API (scripts/deploy-php-demos.sh); only the PHP app has it.
+[vars]
+BRIDGE_RPC = "COUNTER.hit"
+BRIDGE_D1_EXEC = "1"   # the d1 demo creates its table; the token is only in the PHP app, which runs fixed scripts
+BRIDGE_BINDINGS = "NOTES,LOG,DB,JOBS,COUNTER,HITS,LIMITER,ORDER,cache:demo"
+
+[[kv_namespaces]]
+binding = "NOTES"
+id = "php-notes"
+
+[[kv_namespaces]]
+binding = "LOG"
+id = "php-log"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "php-demo"
+database_id = "php-demo-db"
+
+[[queues.producers]]
+binding = "JOBS"
+queue = "php-jobs"
+
+[[queues.consumers]]
+queue = "php-jobs"
+max_batch_size = 2
+max_batch_timeout = 1
+
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "Counter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Counter"]
+
+[[analytics_engine_datasets]]
+binding = "HITS"
+dataset = "php_hits"
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "2001"
+simple = { limit = 3, period = 60 }
+
+[[workflows]]
+name = "php-order"
+binding = "ORDER"
+class_name = "Order"

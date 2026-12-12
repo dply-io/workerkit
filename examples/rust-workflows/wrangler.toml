@@ -1,0 +1,8 @@
+name = "rust-workflows"
+main = "dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[workflows]]
+name = "order-flow"
+binding = "ORDER"
+class_name = "OrderFlow"

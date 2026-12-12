@@ -1,0 +1,6 @@
+name = "rs-tail-producer"
+main = "dist/worker.js"
+compatibility_date = "2025-01-01"
+
+# every invocation of this worker is reported to tail-consumer's tail() handler (examples/tail/consumer)
+tail_consumers = [{ service = "tail-consumer" }]

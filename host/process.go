@@ -56,6 +56,10 @@ func (p *Process) Prepare(w *Worker, gw Gateway, listen, dataDir string) (config
 	if p.Meta != nil {
 		par.Metadata = p.Meta(w)
 	}
+	wasm, _ := filepath.Glob(filepath.Join(w.Dir, "*.wasm")) // precompiled modules the script imports
+	for _, f := range wasm {
+		par.Wasm = append(par.Wasm, filepath.Base(f))
+	}
 	script, err := os.ReadFile(filepath.Join(w.Dir, w.Script))
 	if err != nil {
 		return "", nil, err
@@ -71,6 +75,11 @@ func (p *Process) Prepare(w *Worker, gw Gateway, listen, dataDir string) (config
 	}
 	for name, src := range workerd.ExtensionFiles(w.Cfg) {
 		files[name] = []byte(src)
+	}
+	for _, f := range par.Wasm { // shipped with the rest (a pod gets its files from one Secret, so a big module hits that cap)
+		if files[f], err = os.ReadFile(filepath.Join(w.Dir, f)); err != nil {
+			return "", nil, err
+		}
 	}
 	return workerd.Render(par), files, nil
 }

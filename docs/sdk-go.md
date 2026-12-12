@@ -82,9 +82,4 @@ All under `examples/`, each runs against a local workerkit (`WORKERD_BIN` set; `
 
 Standard Go runs inside workerd: `GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared` makes a WASI reactor whose `//go:wasmexport` functions a small JS shim calls (strings pass through `alloc`/`handle`/`free` exports; the shim implements the dozen WASI imports Go needs). No TinyGo and no `wasm_exec.js`. `sh examples/go-wasm-worker/run.sh` builds it and serves it from bare workerd on `127.0.0.1:18095`; the module is 3.4 MB.
 
-It does not run through `workerkit serve` or the deploy API yet, for two reasons that need a host change, not new tools:
-
-1. workerd refuses `new WebAssembly.Module(bytes)` ("Wasm code generation disallowed by embedder"), so the wasm must be a precompiled module, `(name = "./go.wasm", wasm = embed "go.wasm")` in the worker's `modules`.
-2. `workerd/workerd.go` (`Params.modules`) emits only `dply-wrap.js` and the one `worker.js`, and the deploy API carries a single script. Needed: a `modules` list (script plus `.wasm` files) in the deploy payload and in the generated config, and `import mod from "./go.wasm"` resolving to it. Wrangler's `rules`/`find_additional_modules` would be the natural way to declare it.
-
-Until then the Go part of an app can run beside a worker as a normal Go service, as `go-state-store` does.
+That is a compute-only module (no I/O). A Go Worker that uses bindings (KV, R2, D1, queues, ...) is built differently, with `GOOS=js` and an SDK that awaits promises: see [Go Workers with bindings](/docs/workerkit-sdk-go-worker). `workerkit serve` and `workerkit deploy` load a precompiled `.wasm` next to the script for both.

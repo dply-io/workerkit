@@ -350,3 +350,24 @@ func TestWallLimit(t *testing.T) {
 		t.Fatal("worker dropped after a wall timeout")
 	}
 }
+
+// A precompiled .wasm module is stored next to the script, rendered as a wasm module and shipped with the
+// worker's files; a name that could leave the worker's directory is refused.
+func TestDeployWasmModule(t *testing.T) {
+	root := t.TempDir()
+	h := New(nopDriver{}, root, "gw", ".x", time.Hour)
+	mod := []byte("\x00asm\x01\x00\x00\x00")
+	if err := h.DeployModules("a", "w", []byte(toml), "wrangler.toml", []byte("export default {}"), nil, map[string][]byte{"../go.wasm": mod}); err == nil {
+		t.Fatal("path in module name accepted")
+	}
+	if err := h.DeployModules("a", "w", []byte(toml), "wrangler.toml", []byte("export default {}"), nil, map[string][]byte{"go.wasm": mod}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "w", "go.wasm")); string(b) != string(mod) {
+		t.Fatalf("module not stored: %q", b)
+	}
+	cfg, files, err := (&Process{}).Prepare(h.workers["w"], Gateway{}, "127.0.0.1:1", "")
+	if err != nil || !strings.Contains(cfg, `(name = "go.wasm", wasm = embed "go.wasm")`) || string(files["go.wasm"]) != string(mod) {
+		t.Fatalf("%v\n%s\n%v", err, cfg, files)
+	}
+}

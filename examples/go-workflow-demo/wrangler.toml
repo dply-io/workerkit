@@ -1,0 +1,12 @@
+name = "go-workflow-demo"
+main = ".dist/worker.js"
+compatibility_date = "2025-01-01"
+
+[[workflows]]
+name = "go-order-flow"
+binding = "ORDER"
+class_name = "OrderFlow"
+
+[[kv_namespaces]]
+binding = "LOG"
+id = "go-wf-log"
