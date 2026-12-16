@@ -95,3 +95,35 @@ func (s *Valkey) Size(k Key) (int, error) {
 	}
 	return int(out[0].(int64)), nil
 }
+
+// Peek lists up to n stored messages, soonest due first, without claiming them.
+func (s *Valkey) Peek(k Key, n int) ([]Peeked, error) {
+	out, err := s.c.Do([]string{"ZRANGE", zkey(k), "0", strconv.Itoa(n - 1), "WITHSCORES"})
+	if err != nil {
+		return nil, err
+	}
+	a := out[0].([]any)
+	var cmds [][]string
+	for i := 0; i+1 < len(a); i += 2 {
+		cmds = append(cmds, []string{"HMGET", mkey(k, string(a[i].([]byte))), "ct", "ts", "att", "body"})
+	}
+	if len(cmds) == 0 {
+		return nil, nil
+	}
+	res, err := s.c.Do(cmds...)
+	if err != nil {
+		return nil, err
+	}
+	var msgs []Peeked
+	for i, r := range res {
+		f := r.([]any)
+		if f[0] == nil { // expired hash; Claim drops the id
+			continue
+		}
+		due, _ := strconv.ParseFloat(string(a[2*i+1].([]byte)), 64)
+		ts, _ := strconv.ParseInt(string(f[1].([]byte)), 10, 64)
+		att, _ := strconv.Atoi(string(f[2].([]byte)))
+		msgs = append(msgs, Peeked{Msg{ID: string(a[2*i].([]byte)), ContentType: string(f[0].([]byte)), Timestamp: ts, Attempts: att, Body: f[3].([]byte)}, time.UnixMilli(int64(due))})
+	}
+	return msgs, nil
+}

@@ -53,6 +53,10 @@ func suite(t *testing.T, store Store) {
 
 	// a lone message waits for the batch timeout, then goes out; ack removes it
 	send(t, b, q, "/message", `{"n":1}`, "X-Msg-Fmt", "json")
+	// peek shows it without claiming it
+	if p, err := store.Peek(k, 10); err != nil || len(p) != 1 || string(p[0].Body) != `{"n":1}` || p[0].ContentType != "json" || p[0].Attempts != 0 || p[0].Due.After(time.Now()) {
+		t.Fatalf("peek: %v %+v", err, p)
+	}
 	f.reply = func(Consumer, []Msg) (Result, error) { return Result{Outcome: "ok"}, nil }
 	if err := b.deliver(main, now); err != nil || len(f.got[q]) != 0 {
 		t.Fatalf("delivered before the batch timeout: %v %v", err, f.got[q])

@@ -35,6 +35,8 @@ type Store interface {
 	Retry(k Key, id string, due time.Time) error
 	// Size is the number of stored messages (due, delayed and in flight).
 	Size(k Key) (int, error)
+	// Peek lists up to n stored messages, soonest due first, without claiming them (for a dashboard).
+	Peek(k Key, n int) ([]Peeked, error)
 }
 
 type memMsg struct {
@@ -122,4 +124,27 @@ func (s *Memory) Size(k Key) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.q[k]), nil
+}
+
+// Peeked is a stored message as it sits, without claiming it: Due is when it is next
+// delivered (a lease end while in flight, a later time when delayed or retrying).
+type Peeked struct {
+	Msg
+	Due time.Time
+}
+
+// Peek lists up to n stored messages, soonest due first, without claiming them.
+func (s *Memory) Peek(k Key, n int) ([]Peeked, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	l := append([]*memMsg(nil), s.q[k]...)
+	sort.SliceStable(l, func(i, j int) bool { return l[i].due.Before(l[j].due) })
+	if len(l) > n {
+		l = l[:n]
+	}
+	out := make([]Peeked, len(l))
+	for i, m := range l {
+		out[i] = Peeked{m.Msg, m.due}
+	}
+	return out, nil
 }
